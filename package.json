@@ -5,7 +5,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^24",
+      "version": "^26",
       "onFail": "warn"
     },
     "packageManager": {
@@ -36,29 +36,29 @@
     "e2e:server": "rm -rf .wrangler/e2e-state && wrangler d1 migrations apply anime-db --local --config e2e/wrangler.toml --persist-to .wrangler/e2e-state && vite --mode e2e --port 5174 --strictPort"
   },
   "dependencies": {
-    "@lucide/vue": "^1.47.0",
-    "drizzle-orm": "^0.45.3",
+    "@lucide/vue": "^1.88.0",
+    "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
-    "hono": "^4.13.8",
-    "vue": "^3.5.43",
+    "hono": "^4.13.23",
+    "vue": "^3.5.47",
     "vuedraggable": "^4.1.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
-    "@cloudflare/vite-plugin": "^1.56.0",
-    "@cloudflare/vitest-pool-workers": "^0.22.0",
-    "@cloudflare/workers-types": "^5",
+    "@biomejs/biome": "2.6.10",
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^22.20.4",
-    "@vitejs/plugin-vue": "^6.0.9",
-    "@vue/test-utils": "^2.5.1",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "drizzle-kit": "^0.31.11",
-    "happy-dom": "^20.14.5",
-    "typescript": "^5",
-    "vite": "^8.3.0",
-    "vitest": "^4",
-    "vue-tsc": "^3.3.11",
-    "wrangler": "^4.135.0"
+    "happy-dom": "^21.0.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1",
+    "wrangler": "^4.171.1"
   }
 }
