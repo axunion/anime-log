@@ -13,8 +13,9 @@ paths: ["src/client/**"]
 
 ## Components
 
-- `<script setup lang="ts">`, block order `<script>` → `<template>` → `<style scoped>`.
+- `<script setup lang="ts">` only, never the Options API (`defineComponent`, `data()`, `methods`); block order `<script>` → `<template>` → `<style scoped>`.
 - Type-only `defineProps<{...}>()` / `defineEmits<{...}>()` (with `withDefaults` when needed).
+- `v-for` always has `:key`. No direct DOM manipulation; use template refs.
 - Logic belongs in composables (they are unit-tested; components are covered mainly by the E2E flows).
 - Never `window.confirm()`/`alert()`/`prompt()`. Destructive actions use `await useConfirm().confirm({ message })`; `<ConfirmDialog />` is mounted once in each app's root `App.vue`.
 - Overlay UI uses `<Modal>` from `components/AppModal.vue` (`v-model:open`, `title`, `size`, `closeOnOverlay`, `closeOnEsc`, slots `header`/default/`footer`).

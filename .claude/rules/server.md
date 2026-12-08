@@ -38,10 +38,13 @@ else { /* SET year = COALESCE(?, year) */ }
 
 ## `src/server/index.ts` pitfalls
 
+- Every response gets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer` (keeps the token-bearing admin URL out of Referer headers) and `X-Robots-Tag: noindex` (personal site, never indexed).
 - Security-header middleware must clone `c.res` before setting headers — ASSETS responses have immutable headers. CSP is not set here; it comes from `src/client/public/_headers` (production only; the Vite dev server ignores `_headers`).
 - `/:secret` admin route: compare with `timingSafeEqual`; fail closed (proxy to ASSETS without comparing) when `API_TOKEN` is unset; inject the token as `<meta>` (not `<script>`, to satisfy CSP), HTML-escaped; respond with `Cache-Control: no-store`. On mismatch, proxy to ASSETS so single-segment static files still work.
 - `@cloudflare/vite-plugin` dev mode doesn't support inline-segment params (`/prefix-:secret`); use full-segment params only.
 - `app.notFound` proxies non-`/api` paths to ASSETS; `/api/*` always gets a JSON 404.
+- Over a rate limit → `429 { error: "Too Many Requests" }` with `Retry-After: 60`.
+- `authMiddleware` fails closed: 500 `"Server misconfigured"` when `API_TOKEN` is unset.
 - `ASSETS`, `RATE_LIMITER`, `WRITE_RATE_LIMITER` are unbound in tests; middleware must skip when a binding is absent. Rate-limit counters are per Cloudflare location and eventually consistent — abuse dampening, not exact accounting. `[[ratelimits]]` `period` must be 10 or 60.
 
 ## Schema and migrations
