@@ -15,8 +15,6 @@ wrangler.toml, biome.json) almost never need changes — treat them as frozen in
 6. `src/client/composables/*.ts` + components — consume the new field
 7. Update the matching `*.test.ts` files (server route test + composable test)
 
-Production migration is applied by the Deploy workflow — never run `--remote` locally.
-
 ## Add a new API endpoint
 
 1. Pick the route module in `src/server/routes/` (or create one and mount it in
@@ -34,7 +32,7 @@ Production migration is applied by the Deploy workflow — never run `--remote` 
   `.vue` components (not tested — keep logic out of them)
 - Viewer page: `src/client/viewer/`, admin page: `src/client/admin/`, shared
   components: `src/client/components/`
-- Follow `.claude/rules/vue.md` and `.claude/rules/composables.md`
+- Follow `.claude/rules/client.md`
 
 ## Reset and reseed the local database
 
