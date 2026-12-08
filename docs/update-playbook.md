@@ -3,6 +3,8 @@
 Step-by-step recipes for the changes this project actually needs. Each recipe lists
 the files to touch, in order. Config files not mentioned here (tsconfig.*, vite.config.ts,
 wrangler.toml, biome.json) almost never need changes — treat them as frozen infrastructure.
+When a binding or `compatibility_date` in `wrangler.toml` does change, mirror it in
+`wrangler.test.toml` (vitest) and `e2e/wrangler.toml` (E2E), which run the same Worker.
 
 ## Add a column to an existing table
 
@@ -62,5 +64,5 @@ CI is the safety net (no git hooks). Run locally first:
 pnpm fix     # Biome auto-fix
 pnpm check   # lint + typecheck
 pnpm test    # unit tests (single vitest run, client + server projects)
-pnpm test:e2e  # Playwright E2E (first time: pnpm exec playwright install chromium)
+pnpm test:e2e  # Playwright E2E, when the change touches a covered flow (first time: pnpm exec playwright install chromium)
 ```

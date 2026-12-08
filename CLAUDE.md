@@ -10,7 +10,7 @@ All production changes go through GitHub Actions. No exceptions, including "emer
 - ❌ `wrangler d1 migrations apply --remote`
 - ❌ Any script or command targeting a production URL or remote D1
 
-If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`, `pnpm build`, `pnpm db:migrate` (local D1), `pnpm seed:local` (localhost), and read-only wrangler commands with `--local`.
+If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`, `pnpm build`, `pnpm db:migrate` (local D1), `pnpm seed:local` (localhost), `pnpm test:e2e` (its own local D1 under `.wrangler/e2e-state`), and read-only wrangler commands with `--local`.
 
 ## Project facts
 
@@ -21,7 +21,7 @@ If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`
 - Enforced by: CI (`.github/workflows/ci.yml`) runs `pnpm check` and `pnpm test` in the `check` job and `pnpm test:e2e` in the `e2e` job, on PRs and pushes to `main`, skipping docs-only changes (`**.md`, `docs/**`, `.claude/**`, `.editorconfig`). No git hook, no secret scanner.
 - Tests live colocated as `*.test.ts` next to the code (client composables, `lib/api.ts` and `HistoryManager.vue` under happy-dom; server routes, middleware and `index.ts` under `@cloudflare/vitest-pool-workers`), with server helpers in `test/helpers/`, and E2E flows in `e2e/*.spec.ts`; new tests follow the neighbouring files.
 - Risk areas: `src/server/middleware/auth.ts` — guards every write; `src/server/index.ts` — rate limiting, `onError`, security headers, and the secret-URL admin concealment; `src/server/lib/batch.ts` — destructive replaces must never leave a table empty; `migrations/` + `src/server/db/schema.ts` — production D1 schema, applied by CI; the race-guarded composables in `src/client/composables/` — stale responses overwriting current state.
-- Conventions: this file, `.claude/rules/` (`server.md`, `client.md`, `testing.md`, auto-loaded by path), `docs/architecture.md`, `docs/update-playbook.md`, `biome.json`
+- Conventions: this file, the files listed under "References" below, and `biome.json`
 - External APIs to look up rather than recall: Hono, Drizzle ORM / drizzle-kit / drizzle-zod, Zod 4, `@cloudflare/vite-plugin`, `@cloudflare/vitest-pool-workers`, Wrangler / D1, Vite 8, Vitest 4, Playwright, vuedraggable (versions pinned in `package.json`)
 - Running the app: `pnpm dev` serves http://localhost:5173 (viewer at `/`, admin at `/<API_TOKEN>` with the value from `.dev.vars`); first run `pnpm db:migrate`, then with the dev server up `pnpm seed:local` loads `data/` into local D1.
 
@@ -47,10 +47,6 @@ If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`
   and produces a `/goal` condition that runs this loop for each milestone.
 - Implementation always stays in this conversation. Use the built-in `Explore` agent for
   codebase search and `researcher` for the external APIs listed above.
-
-## Verification
-
-- Structural correctness (API responses, D1 state, composable state) belongs in vitest.
 
 ## Product character
 

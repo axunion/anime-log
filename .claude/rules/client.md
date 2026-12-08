@@ -15,7 +15,7 @@ paths: ["src/client/**"]
 
 - `<script setup lang="ts">`, block order `<script>` → `<template>` → `<style scoped>`.
 - Type-only `defineProps<{...}>()` / `defineEmits<{...}>()` (with `withDefaults` when needed).
-- Logic belongs in composables (they are tested; components are not).
+- Logic belongs in composables (they are unit-tested; components are covered mainly by the E2E flows).
 - Never `window.confirm()`/`alert()`/`prompt()`. Destructive actions use `await useConfirm().confirm({ message })`; `<ConfirmDialog />` is mounted once in each app's root `App.vue`.
 - Overlay UI uses `<Modal>` from `components/AppModal.vue` (`v-model:open`, `title`, `size`, `closeOnOverlay`, `closeOnEsc`, slots `header`/default/`footer`).
 - Admin add forms sit at the top of their section, right after `<h2 class="admin-section-title">`, as `<form class="admin-form" @submit.prevent="onAdd">`. Exception: titles — `TitleManager.vue` has only an add button that opens `TitleAddModal.vue`, because a title is always created together with its cast, and the new row is auto-selected and scrolled into view.
