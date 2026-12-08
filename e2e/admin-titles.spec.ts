@@ -71,9 +71,14 @@ test("editing cast shows the saved cast in the viewer", async ({ page }) => {
   const firstRow = page.locator(".cast-row").first();
   await expect(firstRow.getByPlaceholder("声優名")).toHaveValue("Actor A");
   await firstRow.getByPlaceholder("役名").fill("Hero, Narrator");
+  // The button is disabled while saving too, so wait for the PUT itself before leaving.
+  const save = page.waitForResponse(
+    (res) =>
+      /\/api\/titles\/\d+\/cast$/.test(res.url()) &&
+      res.request().method() === "PUT",
+  );
   await page.getByRole("button", { name: "保存" }).click();
-
-  await expect(page.getByRole("button", { name: "保存" })).toBeDisabled();
+  expect((await save).ok()).toBe(true);
 
   await expect(await viewerCastOf(page, "Alpha")).toHaveText([
     /Actor A\s*Hero\s*Narrator/,

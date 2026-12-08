@@ -22,14 +22,14 @@ test("dragging a history entry persists the new order", async ({
   const titles = page.locator(".history-item .item-title");
   await expect(titles).toHaveText(["One", "Two", "Three"]);
 
-  const reorder = page.waitForResponse(
-    (res) => res.url().includes("/api/history/reorder") && res.ok(),
+  const reorder = page.waitForResponse((res) =>
+    res.url().includes("/api/history/reorder"),
   );
   await page
     .locator(".history-item", { hasText: "Three" })
     .locator(".drag-handle")
     .dragTo(page.locator(".history-item", { hasText: "One" }));
-  await reorder;
+  expect((await reorder).ok()).toBe(true);
 
   await page.reload();
   await expect(titles).toHaveText(["Three", "One", "Two"]);
