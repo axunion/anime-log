@@ -85,6 +85,7 @@ pnpm exec wrangler d1 execute anime-db --local --command "SELECT COUNT(*) FROM t
 - `root: 'src/client'` — enables clean dev URLs (`/` instead of `/src/client/`).
 - `environments.client.build` holds `rollupOptions.input` (not top-level `build`) — putting it at top-level causes `@cloudflare/vite-plugin` to inject HTML files into the worker bundle.
 - `persistState: { path: resolve(__dirname, '.wrangler/state') }` — forces the plugin to use the project-root `.wrangler/state` instead of creating a separate one under `src/client/.wrangler/state`.
+- `--mode e2e` (used by `pnpm e2e:server`) switches the plugin to `e2e/wrangler.toml` and `.wrangler/e2e-state`, so E2E runs get a fixed `API_TOKEN`, no rate limiters, and a database separate from local dev data.
 - Worker build output goes to `dist/anime_log/`; client assets to `dist/client/`. The generated `dist/anime_log/wrangler.json` references `"assets": {"directory": "../client"}`.
 
 ## Data management
@@ -108,7 +109,7 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 
 Workflow files are active in `.github/workflows/` (source of truth):
 
-- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`.
+- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`, and a separate `e2e` job running `pnpm test:e2e` (Playwright, Chromium).
 - **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + build + `wrangler deploy --dry-run` without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup

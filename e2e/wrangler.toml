@@ -1,0 +1,20 @@
+# Worker config for the Playwright E2E server (`pnpm e2e:server`, via `vite --mode e2e`).
+# It lives in its own directory so the developer's root `.dev.vars` is not loaded:
+# API_TOKEN is fixed here, and rate limiters are left unbound so tests are never throttled.
+name = "anime-log-e2e"
+main = "../src/server/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+API_TOKEN = "e2e-token"
+
+[assets]
+directory = "../dist/client"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "anime-db"
+database_id = "__DATABASE_ID__"
+migrations_dir = "../migrations"

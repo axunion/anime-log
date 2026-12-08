@@ -28,8 +28,9 @@ wrangler.toml, biome.json) almost never need changes — treat them as frozen in
 
 ## Change UI behavior or appearance
 
-- Logic lives in `src/client/composables/` (tested); markup and styles live in the
-  `.vue` components (not tested — keep logic out of them)
+- Logic lives in `src/client/composables/` (unit-tested); markup and styles live in the
+  `.vue` components (covered mainly by the E2E flows in `e2e/` — keep logic out of them)
+- When a change alters a flow an E2E spec covers, update that spec and run `pnpm test:e2e`
 - Viewer page: `src/client/viewer/`, admin page: `src/client/admin/`, shared
   components: `src/client/components/`
 - Follow `.claude/rules/client.md`
@@ -47,7 +48,7 @@ Or restore from an Admin UI export: Import button → select `data.json` +
 
 ## Deploy to production
 
-1. Push to `main` (CI runs `pnpm check` + `pnpm test`)
+1. Push to `main` (CI runs `pnpm check` + `pnpm test` and `pnpm test:e2e`)
 2. GitHub → Actions → Deploy → Run workflow with `dry_run=true` to verify
 3. Re-run with `dry_run=false` for the real deploy
 
@@ -60,5 +61,6 @@ CI is the safety net (no git hooks). Run locally first:
 ```bash
 pnpm fix     # Biome auto-fix
 pnpm check   # lint + typecheck
-pnpm test    # all tests (single vitest run, client + server projects)
+pnpm test    # unit tests (single vitest run, client + server projects)
+pnpm test:e2e  # Playwright E2E (first time: pnpm exec playwright install chromium)
 ```

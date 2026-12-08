@@ -70,12 +70,13 @@ pnpm seed:local   # requires pnpm dev running in another terminal
 ```bash
 pnpm typecheck   # TypeScript type check
 pnpm fix         # Biome lint + auto-fix
-pnpm test        # Run all tests (client composables + server routes)
+pnpm test        # Run unit tests (client composables + server routes)
+pnpm test:e2e    # Run Playwright E2E flows (first time: pnpm exec playwright install chromium)
 pnpm build       # Build locally — deploy goes through GitHub Actions
 pnpm db:reset    # Wipe local D1 and re-apply all migrations
 ```
 
-Run `pnpm check` and `pnpm test` before committing — CI runs the same checks on every push.
+Run `pnpm check` and `pnpm test` before committing, plus `pnpm test:e2e` when the change touches a flow it covers — CI runs all three on every push.
 
 ---
 
