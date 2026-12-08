@@ -26,16 +26,16 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 
 ## Server (`src/server/`)
 
-- `index.ts` — Hono app entry. Defines `Bindings = { DB: D1Database; API_TOKEN: string; ASSETS: Fetcher; RATE_LIMITER?: RateLimit; WRITE_RATE_LIMITER?: RateLimit }` and mounts five route modules. Global `onError` handles ZodError → 400 and UNIQUE constraint → 409. Admin page routing, ASSETS proxy, and per-IP rate limiting middleware are handled here (not in route modules). Rate limit bindings come from `[[ratelimits]]` in `wrangler.toml` (global: 300 req/min, writes: 60 req/min per IP per Cloudflare location); they are absent in tests and requests pass through unlimited.
+- `index.ts` — Hono app entry. Mounts five route modules. Global `onError` handles ZodError → 400 and UNIQUE constraint → 409. Admin page routing, ASSETS proxy, and per-IP rate limiting middleware are handled here (not in route modules). Rate limit bindings come from `[[ratelimits]]` in `wrangler.toml` (global: 300 req/min, writes: 60 req/min per IP per Cloudflare location); they are absent in tests and requests pass through unlimited.
 - `middleware/auth.ts` — Bearer token middleware for write endpoints. Token configured via Cloudflare Dashboard in production, `.dev.vars` in local development.
 - `routes/titles.ts` — CRUD for titles + per-title cast routes (`GET/POST/PUT /:id/cast`).
 - `routes/cast.ts` — Cross-title voice actor search (`GET /api/cast?actor=...`) and individual cast PATCH/DELETE.
 - `routes/history.ts` — Watch history CRUD with `PUT /api/history/reorder` (accepts `{ ids: number[] }` for bulk sort_order update via D1 batch).
 - `routes/export.ts` — `GET /api/export/data` and `/api/export/history` — download all titles/cast/history as JSON.
 - `routes/import.ts` — `POST /api/import/data` and `/api/import/history` — full destructive replace (requires `?confirm=replace-all` and Bearer token).
-- `lib/batch.ts` — `asBatch` and `batchAll` helpers for D1 batch operations.
-
-Partial updates use `PATCH` (not `PUT`). All `PATCH`/`DELETE` handlers check existence → 404. Path params are validated with `idParam.parse()` from `@shared/schemas/common`.
+- `types.ts` — `Bindings = { DB: D1Database; API_TOKEN: string; ASSETS: Fetcher; RATE_LIMITER?: RateLimit; WRITE_RATE_LIMITER?: RateLimit }` and other server-internal types.
+- `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll` helpers for D1 batch operations.
+- `lib/cast.ts` — cast input schema and insert-statement builder shared by the cast-writing routes.
 
 The `/:secret` admin route compares the path segment against `API_TOKEN` with `timingSafeEqual`. On match it serves `admin.html` with the token injected via `<meta name="x-api-token">`. Requests to `/admin.html`, `/admin`, and `/admin/` return 404 directly. Unmatched non-API paths proxy to `ASSETS`.
 
@@ -57,7 +57,7 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
   - `useConfirm.ts` — confirmation dialog state; pair with `<ConfirmDialog />` in each app's root `App.vue`.
   - `useDataPortability.ts` — import/export logic for admin toolbar.
 
-- `lib/api.ts` — Fetch wrapper. `get()` is unauthenticated; `post()`, `patch()`, `put()`, `del()` attach Bearer token. Use `patch` for partial updates; `put` only for full-replacement (reorder).
+- `lib/api.ts` — Fetch wrapper. `get()` is unauthenticated; `post()`, `patch()`, `put()`, `del()` attach Bearer token.
 - `lib/raceToken.ts` — `createRaceToken()` for cancellable async loads.
 - `styles/base.css` — Global CSS custom properties and resets.
 
@@ -85,6 +85,7 @@ pnpm exec wrangler d1 execute anime-db --local --command "SELECT COUNT(*) FROM t
 - `root: 'src/client'` — enables clean dev URLs (`/` instead of `/src/client/`).
 - `environments.client.build` holds `rollupOptions.input` (not top-level `build`) — putting it at top-level causes `@cloudflare/vite-plugin` to inject HTML files into the worker bundle.
 - `persistState: { path: resolve(__dirname, '.wrangler/state') }` — forces the plugin to use the project-root `.wrangler/state` instead of creating a separate one under `src/client/.wrangler/state`.
+- `--mode e2e` (used by `pnpm e2e:server`) switches the plugin to `e2e/wrangler.toml` and `.wrangler/e2e-state`, so E2E runs get a fixed `API_TOKEN`, no rate limiters, and a database separate from local dev data.
 - Worker build output goes to `dist/anime_log/`; client assets to `dist/client/`. The generated `dist/anime_log/wrangler.json` references `"assets": {"directory": "../client"}`.
 
 ## Data management
@@ -108,7 +109,7 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 
 Workflow files are active in `.github/workflows/` (source of truth):
 
-- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`.
+- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`, and a separate `e2e` job running `pnpm test:e2e` (Playwright, Chromium).
 - **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + build + `wrangler deploy --dry-run` without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup

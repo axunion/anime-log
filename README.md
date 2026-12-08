@@ -70,12 +70,13 @@ pnpm seed:local   # requires pnpm dev running in another terminal
 ```bash
 pnpm typecheck   # TypeScript type check
 pnpm fix         # Biome lint + auto-fix
-pnpm test        # Run all tests (client composables + server routes)
+pnpm test        # Run unit tests (client composables + server routes)
+pnpm test:e2e    # Run Playwright E2E flows (first time: pnpm exec playwright install chromium)
 pnpm build       # Build locally — deploy goes through GitHub Actions
 pnpm db:reset    # Wipe local D1 and re-apply all migrations
 ```
 
-Run `pnpm check` and `pnpm test` before committing — CI runs the same checks on every push.
+Run `pnpm check` and `pnpm test` before committing, plus `pnpm test:e2e` when the change touches a flow it covers — CI runs all three on PRs and pushes to `main`.
 
 ---
 
@@ -85,19 +86,4 @@ Run `pnpm check` and `pnpm test` before committing — CI runs the same checks o
 
 Deploy is triggered manually from the GitHub Actions tab (`workflow_dispatch`). CI runs automatically on every push to `main` and on PRs.
 
-### First-time setup
-
-1. `wrangler d1 create anime-db` → note the `database_id`
-2. Set `API_TOKEN` in Cloudflare Dashboard (Workers & Pages → `anime-log` → Settings → Variables and Secrets)
-3. Add three GitHub Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`
-4. Actions tab → Deploy → Run workflow → `dry_run=false`
-
-`wrangler.toml` uses a `__DATABASE_ID__` placeholder that the pipeline replaces at deploy time.
-
-### Admin UI in production
-
-```
-https://<your-worker>.workers.dev/<API_TOKEN>
-```
-
-Bookmark this URL — it authenticates automatically on every visit.
+First-time setup, the admin URL, and token rotation are described in [docs/architecture.md](docs/architecture.md#deployment).

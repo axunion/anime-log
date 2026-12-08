@@ -17,7 +17,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.node.json",
     "check": "biome check && pnpm typecheck",
     "fix": "biome check --write",
     "gen:favicon": "node scripts/gen-favicon.mjs",
@@ -31,7 +31,9 @@
     "test": "vitest run",
     "test:client": "vitest run --project client",
     "test:server": "vitest run --project server",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "e2e:server": "rm -rf .wrangler/e2e-state && wrangler d1 migrations apply anime-db --local --config e2e/wrangler.toml --persist-to .wrangler/e2e-state && vite --mode e2e --port 5174 --strictPort"
   },
   "dependencies": {
     "@lucide/vue": "^1.47.0",
@@ -47,12 +49,12 @@
     "@cloudflare/vite-plugin": "^1.56.0",
     "@cloudflare/vitest-pool-workers": "^0.22.0",
     "@cloudflare/workers-types": "^5",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.4",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vue/test-utils": "^2.5.1",
     "drizzle-kit": "^0.31.11",
     "happy-dom": "^20.14.5",
-    "playwright": "^1.64.0",
     "typescript": "^5",
     "vite": "^8.3.0",
     "vitest": "^4",

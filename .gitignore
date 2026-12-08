@@ -11,6 +11,10 @@ src/client/.wrangler/
 .dev.vars
 .dev.vars.*
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Project data (personal, not committed)
 data/
 

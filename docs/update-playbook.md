@@ -3,6 +3,8 @@
 Step-by-step recipes for the changes this project actually needs. Each recipe lists
 the files to touch, in order. Config files not mentioned here (tsconfig.*, vite.config.ts,
 wrangler.toml, biome.json) almost never need changes — treat them as frozen infrastructure.
+When a binding or `compatibility_date` in `wrangler.toml` does change, mirror it in
+`wrangler.test.toml` (vitest) and `e2e/wrangler.toml` (E2E), which run the same Worker.
 
 ## Add a column to an existing table
 
@@ -14,8 +16,6 @@ wrangler.toml, biome.json) almost never need changes — treat them as frozen in
    (zod input schemas come from `createInsertSchema` and pick up the column automatically)
 6. `src/client/composables/*.ts` + components — consume the new field
 7. Update the matching `*.test.ts` files (server route test + composable test)
-
-Production migration is applied by the Deploy workflow — never run `--remote` locally.
 
 ## Add a new API endpoint
 
@@ -30,11 +30,12 @@ Production migration is applied by the Deploy workflow — never run `--remote` 
 
 ## Change UI behavior or appearance
 
-- Logic lives in `src/client/composables/` (tested); markup and styles live in the
-  `.vue` components (not tested — keep logic out of them)
+- Logic lives in `src/client/composables/` (unit-tested); markup and styles live in the
+  `.vue` components (covered mainly by the E2E flows in `e2e/` — keep logic out of them)
+- When a change alters a flow an E2E spec covers, update that spec and run `pnpm test:e2e`
 - Viewer page: `src/client/viewer/`, admin page: `src/client/admin/`, shared
   components: `src/client/components/`
-- Follow `.claude/rules/vue.md` and `.claude/rules/composables.md`
+- Follow `.claude/rules/client.md`
 
 ## Reset and reseed the local database
 
@@ -49,7 +50,7 @@ Or restore from an Admin UI export: Import button → select `data.json` +
 
 ## Deploy to production
 
-1. Push to `main` (CI runs `pnpm check` + `pnpm test`)
+1. Push to `main` (CI runs `pnpm check` + `pnpm test` and `pnpm test:e2e`)
 2. GitHub → Actions → Deploy → Run workflow with `dry_run=true` to verify
 3. Re-run with `dry_run=false` for the real deploy
 
@@ -62,5 +63,6 @@ CI is the safety net (no git hooks). Run locally first:
 ```bash
 pnpm fix     # Biome auto-fix
 pnpm check   # lint + typecheck
-pnpm test    # all tests (single vitest run, client + server projects)
+pnpm test    # unit tests (single vitest run, client + server projects)
+pnpm test:e2e  # Playwright E2E, when the change touches a covered flow (first time: pnpm exec playwright install chromium)
 ```
