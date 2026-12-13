@@ -12,9 +12,8 @@ import { history, titles } from "../db/schema";
 import { asDeleteBatch, batchAll } from "../lib/batch";
 import { buildCastInsertStmts } from "../lib/cast";
 import { authMiddleware } from "../middleware/auth";
-import type { Bindings } from "../types";
 
-export const importRoutes = new Hono<{ Bindings: Bindings }>();
+export const importRoutes = new Hono<{ Bindings: Env }>();
 
 const importName = z.string().min(1).max(MAX_NAME_LENGTH);
 

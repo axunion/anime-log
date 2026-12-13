@@ -13,7 +13,6 @@ import { cast_members, titles } from "../db/schema";
 import { batchAll } from "../lib/batch";
 import { buildCastInsertStmts, castMemberInput } from "../lib/cast";
 import { authMiddleware } from "../middleware/auth";
-import type { Bindings } from "../types";
 
 const createTitle = createInsertSchema(titles, {
   title: z.string().min(1).max(MAX_NAME_LENGTH),
@@ -33,7 +32,7 @@ const castListInput = z.object({
   cast: z.array(castMemberInput).max(MAX_CAST_PER_TITLE),
 });
 
-export const titlesRoutes = new Hono<{ Bindings: Bindings }>();
+export const titlesRoutes = new Hono<{ Bindings: Env }>();
 
 titlesRoutes.get("/", async (c) => {
   const db = getDb(c.env.DB);

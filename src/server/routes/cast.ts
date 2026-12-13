@@ -5,11 +5,10 @@ import { getDb } from "../db/client";
 import { cast_members, titles } from "../db/schema";
 import { castMemberInput } from "../lib/cast";
 import { authMiddleware } from "../middleware/auth";
-import type { Bindings } from "../types";
 
 const updateCastInput = castMemberInput.partial();
 
-export const castRoutes = new Hono<{ Bindings: Bindings }>();
+export const castRoutes = new Hono<{ Bindings: Env }>();
 
 castRoutes.get("/", async (c) => {
   const actor = (c.req.query("actor") ?? "").trim();

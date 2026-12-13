@@ -5,19 +5,12 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
-const require = createRequire(import.meta.url);
-const sharp = require(
-  resolve(
-    root,
-    "node_modules/.pnpm/sharp@0.34.5/node_modules/sharp/lib/index.js",
-  ),
-);
 
 const svgPath = resolve(root, "src/client/public/favicon.svg");
 const svgBuf = readFileSync(svgPath);

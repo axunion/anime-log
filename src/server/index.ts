@@ -6,9 +6,8 @@ import { exportRoutes } from "./routes/export";
 import { historyRoutes } from "./routes/history";
 import { importRoutes } from "./routes/import";
 import { titlesRoutes } from "./routes/titles";
-import type { Bindings } from "./types";
 
-const app = new Hono<{ Bindings: Bindings }>();
+const app = new Hono<{ Bindings: Env }>();
 
 app.use("*", async (c, next) => {
   await next();

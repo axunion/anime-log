@@ -7,15 +7,12 @@ import {
   seedHistory,
   seedTitle,
 } from "../../../test/helpers/d1.ts";
-import type { Bindings } from "../types.ts";
-
-const typedEnv = env as unknown as Bindings;
 
 describe("POST /api/import/data", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 401 without auth token", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data",
       body: [],
@@ -24,7 +21,7 @@ describe("POST /api/import/data", () => {
   });
 
   it("returns 400 when confirm param is missing", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data",
       auth: true,
@@ -36,7 +33,7 @@ describe("POST /api/import/data", () => {
   });
 
   it("returns 400 when confirm param has wrong value", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=wrong",
       auth: true,
@@ -46,9 +43,9 @@ describe("POST /api/import/data", () => {
   });
 
   it("replaces all titles and cast with imported data", async () => {
-    await seedTitle(typedEnv.DB, { title: "Old Anime", year: 2000 });
+    await seedTitle(env.DB, { title: "Old Anime", year: 2000 });
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -67,7 +64,7 @@ describe("POST /api/import/data", () => {
     const data = (await res.json()) as { imported: number };
     expect(data.imported).toBe(1);
 
-    const exported = await callApp(typedEnv, { path: "/export/data" });
+    const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as {
       title: string;
       year: number;
@@ -82,13 +79,13 @@ describe("POST /api/import/data", () => {
   });
 
   it("cascades: existing history is removed when data is replaced", async () => {
-    const id = await seedTitle(typedEnv.DB, {
+    const id = await seedTitle(env.DB, {
       title: "Has History",
       year: 2010,
     });
-    await seedHistory(typedEnv.DB, [{ title_id: id, year: 2020 }]);
+    await seedHistory(env.DB, [{ title_id: id, year: 2020 }]);
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -96,13 +93,13 @@ describe("POST /api/import/data", () => {
     });
     expect(res.status).toBe(200);
 
-    const histRes = await callApp(typedEnv, { path: "/export/history" });
+    const histRes = await callApp(env, { path: "/export/history" });
     const history = (await histRes.json()) as unknown[];
     expect(history).toHaveLength(0);
   });
 
   it("returns 400 for duplicate titles in payload", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -117,9 +114,9 @@ describe("POST /api/import/data", () => {
   });
 
   it("preserves existing data when payload has duplicate titles", async () => {
-    await seedTitle(typedEnv.DB, { title: "Existing Anime", year: 2000 });
+    await seedTitle(env.DB, { title: "Existing Anime", year: 2000 });
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -131,14 +128,14 @@ describe("POST /api/import/data", () => {
     expect(res.status).toBe(400);
 
     // Existing data must be untouched — the duplicate check fires before deletion.
-    const exported = await callApp(typedEnv, { path: "/export/data" });
+    const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as { title: string }[];
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe("Existing Anime");
   });
 
   it("returns 400 for invalid body (empty title)", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -148,7 +145,7 @@ describe("POST /api/import/data", () => {
   });
 
   it("returns 400 for malformed cast tuple", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -158,7 +155,7 @@ describe("POST /api/import/data", () => {
   });
 
   it("handles titles with no cast", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -166,7 +163,7 @@ describe("POST /api/import/data", () => {
     });
     expect(res.status).toBe(200);
 
-    const exported = await callApp(typedEnv, { path: "/export/data" });
+    const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as {
       title: string;
       cast: unknown[];
@@ -180,7 +177,7 @@ describe("POST /api/import/data", () => {
       `Char ${i}`,
     ]);
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -188,17 +185,17 @@ describe("POST /api/import/data", () => {
     });
     expect(res.status).toBe(200);
 
-    const exported = await callApp(typedEnv, { path: "/export/data" });
+    const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as { cast: [string, string][] }[];
     expect(rows[0].cast).toHaveLength(105);
   });
 });
 
 describe("POST /api/import/history", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 401 without auth token", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history",
       body: [],
@@ -207,7 +204,7 @@ describe("POST /api/import/history", () => {
   });
 
   it("returns 400 when confirm param is missing", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history",
       auth: true,
@@ -219,7 +216,7 @@ describe("POST /api/import/history", () => {
   });
 
   it("returns 400 when confirm param has wrong value", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=wrong",
       auth: true,
@@ -229,12 +226,12 @@ describe("POST /api/import/history", () => {
   });
 
   it("replaces existing history with imported data", async () => {
-    const id = await seedTitle(typedEnv.DB, { title: "Eva", year: 1995 });
-    await seedHistory(typedEnv.DB, [{ title_id: id, year: 2020 }]);
+    const id = await seedTitle(env.DB, { title: "Eva", year: 1995 });
+    await seedHistory(env.DB, [{ title_id: id, year: 2020 }]);
 
-    await seedTitle(typedEnv.DB, { title: "NGE Rebuild", year: 2007 });
+    await seedTitle(env.DB, { title: "NGE Rebuild", year: 2007 });
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=replace-all",
       auth: true,
@@ -247,7 +244,7 @@ describe("POST /api/import/history", () => {
     const data = (await res.json()) as { imported: number };
     expect(data.imported).toBe(2);
 
-    const exported = await callApp(typedEnv, { path: "/export/history" });
+    const exported = await callApp(env, { path: "/export/history" });
     const rows = (await exported.json()) as Record<string, unknown>[];
     expect(rows).toHaveLength(2);
     expect(rows[0]).toEqual({ title: "Eva", year: 2023 });
@@ -256,7 +253,7 @@ describe("POST /api/import/history", () => {
   });
 
   it("returns 400 with unknown title in response body", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=replace-all",
       auth: true,
@@ -269,19 +266,19 @@ describe("POST /api/import/history", () => {
   });
 
   it("does not modify titles or cast_members", async () => {
-    const id = await seedTitle(typedEnv.DB, { title: "Eva", year: 1995 });
-    await seedCast(typedEnv.DB, id, [
+    const id = await seedTitle(env.DB, { title: "Eva", year: 1995 });
+    await seedCast(env.DB, id, [
       { actor_name: "Ogata Megumi", character_name: "Shinji" },
     ]);
 
-    await callApp(typedEnv, {
+    await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=replace-all",
       auth: true,
       body: [{ title: "Eva", year: 2024 }],
     });
 
-    const exported = await callApp(typedEnv, { path: "/export/data" });
+    const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as {
       title: string;
       cast: [string, string][];
@@ -292,10 +289,10 @@ describe("POST /api/import/history", () => {
   });
 
   it("accepts empty array and clears history", async () => {
-    const id = await seedTitle(typedEnv.DB, { title: "Eva", year: 1995 });
-    await seedHistory(typedEnv.DB, [{ title_id: id, year: 2020 }]);
+    const id = await seedTitle(env.DB, { title: "Eva", year: 1995 });
+    await seedHistory(env.DB, [{ title_id: id, year: 2020 }]);
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=replace-all",
       auth: true,
@@ -303,14 +300,14 @@ describe("POST /api/import/history", () => {
     });
     expect(res.status).toBe(200);
 
-    const exported = await callApp(typedEnv, { path: "/export/history" });
+    const exported = await callApp(env, { path: "/export/history" });
     const rows = (await exported.json()) as unknown[];
     expect(rows).toHaveLength(0);
   });
 });
 
 describe("import size limits", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 400 when data payload exceeds max rows", async () => {
     const body = Array.from({ length: 10001 }, (_, i) => ({
@@ -318,7 +315,7 @@ describe("import size limits", () => {
       year: 2024,
     }));
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/data?confirm=replace-all",
       auth: true,
@@ -333,7 +330,7 @@ describe("import size limits", () => {
       year: 2024,
     }));
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/import/history?confirm=replace-all",
       auth: true,

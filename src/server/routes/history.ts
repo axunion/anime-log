@@ -12,7 +12,6 @@ import { getDb } from "../db/client";
 import { history, titles } from "../db/schema";
 import { batchAll } from "../lib/batch";
 import { authMiddleware } from "../middleware/auth";
-import type { Bindings } from "../types";
 
 // display_name is nullable — cap length while keeping null (clear) and
 // undefined (omit) accepted.
@@ -35,7 +34,7 @@ const updateHistory = createInsertSchema(history)
   .partial()
   .extend({ display_name: displayNameInput });
 
-export const historyRoutes = new Hono<{ Bindings: Bindings }>();
+export const historyRoutes = new Hono<{ Bindings: Env }>();
 
 historyRoutes.get("/", async (c) => {
   const db = getDb(c.env.DB);

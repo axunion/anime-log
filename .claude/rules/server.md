@@ -13,7 +13,7 @@ paths: ["src/server/**", "migrations/**"]
 - Let errors bubble to `app.onError`: `ZodError` → 400, UNIQUE violation → 409, anything else → generic 500. No per-route try/catch.
 - Before `PATCH`/`DELETE`, or inserting a child row, select the target/parent and return `404 { error: "Not found" }` if absent.
 - `PATCH` = partial update; `PUT` = full replacement of a set (reorder, `PUT /api/titles/:id/cast`). Never `PUT` for partial updates.
-- Response types shared with the client go in `src/shared/types.ts`; server-internal types (`Bindings`, join rows) in `src/server/types.ts`. Never import Workers types into `src/shared/`.
+- Response types shared with the client go in `src/shared/types.ts`; server-internal types (join rows) in `src/server/types.ts`. Hono apps use the generated `Env` (from `cloudflare.config.ts`) as `Bindings`; never hand-write binding types. Never import Workers types into `src/shared/`.
 - A new route module is mounted in `src/server/index.ts` under `/api/<name>`.
 
 ## Queries

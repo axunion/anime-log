@@ -14,11 +14,10 @@ paths: ["**/*.test.ts", "test/**", "e2e/**"]
 ## Server tests
 
 ```ts
-import { env } from "cloudflare:workers";
-const typedEnv = env as unknown as Bindings;
+import { env } from "cloudflare:workers"; // typed as the generated `Env` (all modes merged; bindings some modes leave unbound are optional)
 
 beforeEach(async () => {
-  await applySchema(typedEnv.DB); // creates tables if missing, then deletes all rows
+  await applySchema(env.DB); // creates tables if missing, then deletes all rows
 });
 ```
 

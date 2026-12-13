@@ -1,5 +1,4 @@
 import { createMiddleware } from "hono/factory";
-import type { Bindings } from "../types";
 
 const enc = new TextEncoder();
 
@@ -12,7 +11,7 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export const authMiddleware = createMiddleware<{ Bindings: Bindings }>(
+export const authMiddleware = createMiddleware<{ Bindings: Env }>(
   async (c, next) => {
     // Fail closed: an unset token must never match anything.
     if (!c.env.API_TOKEN) {
