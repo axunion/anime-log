@@ -1,4 +1,4 @@
-/// <reference types="@cloudflare/vitest-pool-workers/types" />
+/// <reference types="@cloudflare/vitest-plugin/types" />
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applySchema } from "../../test/helpers/d1.ts";
@@ -29,6 +29,16 @@ describe("security headers", () => {
       typedEnv,
     );
     expect(res.status).toBe(404);
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("sets security headers on responses produced by onError", async () => {
+    const res = await app.fetch(
+      new Request("http://localhost/api/titles/not-a-number"),
+      typedEnv,
+    );
+    expect(res.status).toBe(400);
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(res.headers.get("X-Frame-Options")).toBe("DENY");
   });

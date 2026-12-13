@@ -7,14 +7,14 @@ paths: ["**/*.test.ts", "test/**", "e2e/**"]
 `pnpm test` runs both vitest projects in one run; `pnpm test:client` / `pnpm test:server` run one.
 
 - **client** (`vitest.client.config.ts`, happy-dom): composables and `lib/api.ts`, colocated as `*.test.ts`.
-- **server** (`vitest.workers.config.ts`, `@cloudflare/vitest-pool-workers` with `wrangler.test.toml`): routes, middleware, `index.ts`. `API_TOKEN` is `"test-token"`; `ASSETS` and the rate limiters are unbound.
+- **server** (`vitest.workers.config.ts`, `@cloudflare/vitest-plugin` with `wrangler.test.toml`): routes, middleware, `index.ts`. `API_TOKEN` is `"test-token"`; `ASSETS` and the rate limiters are unbound.
 
 `pnpm test:e2e` runs the separate **e2e** suite (`playwright.config.ts`, `@playwright/test`, Chromium): user flows in `e2e/*.spec.ts`, the main coverage for Vue components (only `HistoryManager.vue` also has a vitest component test). `scripts/` is not tested. Playwright starts `pnpm e2e:server` on port 5174: `vite --mode e2e` with `e2e/wrangler.toml` (`API_TOKEN` is `"e2e-token"`, rate limiters unbound) and a fresh D1 under `.wrangler/e2e-state`, so local dev data is never touched. CI runs it as the `e2e` job. First run locally: `pnpm exec playwright install chromium`.
 
 ## Server tests
 
 ```ts
-/// <reference types="@cloudflare/vitest-pool-workers/types" />
+/// <reference types="@cloudflare/vitest-plugin/types" />
 import { env } from "cloudflare:test";
 const typedEnv = env as unknown as Bindings;
 
