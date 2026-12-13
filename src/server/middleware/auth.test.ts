@@ -2,9 +2,6 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applySchema } from "../../../test/helpers/d1.ts";
 import app from "../../server/index.ts";
-import type { Bindings } from "../types.ts";
-
-const typedEnv = env as unknown as Bindings;
 
 function postTitles(authHeader?: string) {
   const headers: Record<string, string> = {
@@ -17,17 +14,17 @@ function postTitles(authHeader?: string) {
       headers,
       body: JSON.stringify({ title: "Test", year: 2020 }),
     }),
-    typedEnv,
+    env,
   );
 }
 
 describe("authMiddleware", () => {
   beforeEach(async () => {
-    await applySchema(typedEnv.DB);
+    await applySchema(env.DB);
   });
 
   it("returns 500 when API_TOKEN is not configured", async () => {
-    const envWithoutToken = { ...typedEnv, API_TOKEN: "" };
+    const envWithoutToken = { ...env, API_TOKEN: "" };
     const res = await app.fetch(
       new Request("http://localhost/api/titles", {
         method: "POST",

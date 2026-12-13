@@ -2,29 +2,26 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApp } from "../../../test/helpers/app.ts";
 import { applySchema, seedCast, seedTitle } from "../../../test/helpers/d1.ts";
-import type { Bindings } from "../types.ts";
-
-const typedEnv = env as unknown as Bindings;
 
 describe("GET /api/cast", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 400 when actor query param is missing", async () => {
-    const res = await callApp(typedEnv, { path: "/cast" });
+    const res = await callApp(env, { path: "/cast" });
     expect(res.status).toBe(400);
   });
 
   it("returns matching cast entries across multiple titles", async () => {
-    const id1 = await seedTitle(typedEnv.DB, { title: "Bleach", year: 2004 });
-    const id2 = await seedTitle(typedEnv.DB, { title: "Naruto", year: 2002 });
-    await seedCast(typedEnv.DB, id1, [
+    const id1 = await seedTitle(env.DB, { title: "Bleach", year: 2004 });
+    const id2 = await seedTitle(env.DB, { title: "Naruto", year: 2002 });
+    await seedCast(env.DB, id1, [
       { actor_name: "Morita Masakazu", character_name: "Ichigo" },
     ]);
-    await seedCast(typedEnv.DB, id2, [
+    await seedCast(env.DB, id2, [
       { actor_name: "Morita Masakazu", character_name: "Kakashi" },
     ]);
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       path: "/cast?actor=Morita%20Masakazu",
     });
     const data = (await res.json()) as { title: string }[];
@@ -35,16 +32,16 @@ describe("GET /api/cast", () => {
   });
 
   it("returns empty array for unknown actor", async () => {
-    const res = await callApp(typedEnv, { path: "/cast?actor=Unknown" });
+    const res = await callApp(env, { path: "/cast?actor=Unknown" });
     expect(await res.json()).toEqual([]);
   });
 });
 
 describe("POST /api/titles/:id/cast", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("assigns sort_order sequentially via MAX+1", async () => {
-    const titleId = await seedTitle(typedEnv.DB, {
+    const titleId = await seedTitle(env.DB, {
       title: "One Piece",
       year: 1999,
     });
@@ -54,7 +51,7 @@ describe("POST /api/titles/:id/cast", () => {
       ["B", "Y"],
       ["C", "Z"],
     ]) {
-      await callApp(typedEnv, {
+      await callApp(env, {
         method: "POST",
         path: `/titles/${titleId}/cast`,
         auth: true,
@@ -62,7 +59,7 @@ describe("POST /api/titles/:id/cast", () => {
       });
     }
 
-    const { results } = await typedEnv.DB.prepare(
+    const { results } = await env.DB.prepare(
       "SELECT sort_order FROM cast_members WHERE title_id = ? ORDER BY sort_order",
     )
       .bind(titleId)
@@ -72,16 +69,16 @@ describe("POST /api/titles/:id/cast", () => {
 });
 
 describe("PUT /api/titles/:id/cast (replace all)", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("replaces all cast members for the title", async () => {
-    const titleId = await seedTitle(typedEnv.DB, { title: "HxH", year: 2011 });
-    await seedCast(typedEnv.DB, titleId, [
+    const titleId = await seedTitle(env.DB, { title: "HxH", year: 2011 });
+    await seedCast(env.DB, titleId, [
       { actor_name: "Old Actor 1", character_name: "Gon" },
       { actor_name: "Old Actor 2", character_name: "Killua" },
     ]);
 
-    await callApp(typedEnv, {
+    await callApp(env, {
       method: "PUT",
       path: `/titles/${titleId}/cast`,
       auth: true,
@@ -90,7 +87,7 @@ describe("PUT /api/titles/:id/cast (replace all)", () => {
       },
     });
 
-    const { results } = await typedEnv.DB.prepare(
+    const { results } = await env.DB.prepare(
       "SELECT actor_name FROM cast_members WHERE title_id = ?",
     )
       .bind(titleId)
@@ -100,19 +97,19 @@ describe("PUT /api/titles/:id/cast (replace all)", () => {
   });
 
   it("can clear all cast by passing empty array", async () => {
-    const titleId = await seedTitle(typedEnv.DB, { title: "AoT", year: 2013 });
-    await seedCast(typedEnv.DB, titleId, [
+    const titleId = await seedTitle(env.DB, { title: "AoT", year: 2013 });
+    await seedCast(env.DB, titleId, [
       { actor_name: "Actor", character_name: "Eren" },
     ]);
 
-    await callApp(typedEnv, {
+    await callApp(env, {
       method: "PUT",
       path: `/titles/${titleId}/cast`,
       auth: true,
       body: { cast: [] },
     });
 
-    const { results } = await typedEnv.DB.prepare(
+    const { results } = await env.DB.prepare(
       "SELECT id FROM cast_members WHERE title_id = ?",
     )
       .bind(titleId)
@@ -122,27 +119,27 @@ describe("PUT /api/titles/:id/cast (replace all)", () => {
 });
 
 describe("PATCH /api/cast/:id", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("updates individual cast member fields via COALESCE", async () => {
-    const titleId = await seedTitle(typedEnv.DB, { title: "FMA", year: 2003 });
-    await seedCast(typedEnv.DB, titleId, [
+    const titleId = await seedTitle(env.DB, { title: "FMA", year: 2003 });
+    await seedCast(env.DB, titleId, [
       { actor_name: "Original Actor", character_name: "Ed" },
     ]);
-    const castRow = await typedEnv.DB.prepare(
+    const castRow = await env.DB.prepare(
       "SELECT id FROM cast_members WHERE title_id = ?",
     )
       .bind(titleId)
       .first<{ id: number }>();
 
-    await callApp(typedEnv, {
+    await callApp(env, {
       method: "PATCH",
       path: `/cast/${castRow?.id}`,
       auth: true,
       body: { actor_name: "Updated Actor" },
     });
 
-    const updated = await typedEnv.DB.prepare(
+    const updated = await env.DB.prepare(
       "SELECT actor_name, character_name FROM cast_members WHERE id = ?",
     )
       .bind(castRow?.id)
@@ -153,11 +150,11 @@ describe("PATCH /api/cast/:id", () => {
 });
 
 describe("POST /api/titles/:id/cast validation", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 400 when actor_name is missing", async () => {
-    const titleId = await seedTitle(typedEnv.DB, { title: "Test", year: 2000 });
-    const res = await callApp(typedEnv, {
+    const titleId = await seedTitle(env.DB, { title: "Test", year: 2000 });
+    const res = await callApp(env, {
       method: "POST",
       path: `/titles/${titleId}/cast`,
       auth: true,
@@ -167,7 +164,7 @@ describe("POST /api/titles/:id/cast validation", () => {
   });
 
   it("returns 404 when title does not exist", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "POST",
       path: "/titles/9999/cast",
       auth: true,
@@ -178,10 +175,10 @@ describe("POST /api/titles/:id/cast validation", () => {
 });
 
 describe("PUT /api/titles/:id/cast validation", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("returns 404 when title does not exist", async () => {
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "PUT",
       path: "/titles/9999/cast",
       auth: true,
@@ -192,27 +189,27 @@ describe("PUT /api/titles/:id/cast validation", () => {
 });
 
 describe("DELETE /api/cast/:id", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("deletes single cast member", async () => {
-    const titleId = await seedTitle(typedEnv.DB, { title: "Eva", year: 1995 });
-    await seedCast(typedEnv.DB, titleId, [
+    const titleId = await seedTitle(env.DB, { title: "Eva", year: 1995 });
+    await seedCast(env.DB, titleId, [
       { actor_name: "Ogata Megumi", character_name: "Shinji" },
     ]);
-    const castRow = await typedEnv.DB.prepare(
+    const castRow = await env.DB.prepare(
       "SELECT id FROM cast_members WHERE title_id = ?",
     )
       .bind(titleId)
       .first<{ id: number }>();
 
-    const res = await callApp(typedEnv, {
+    const res = await callApp(env, {
       method: "DELETE",
       path: `/cast/${castRow?.id}`,
       auth: true,
     });
     expect(res.status).toBe(200);
 
-    const count = await typedEnv.DB.prepare(
+    const count = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM cast_members WHERE id = ?",
     )
       .bind(castRow?.id)

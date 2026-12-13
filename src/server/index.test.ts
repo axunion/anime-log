@@ -2,17 +2,14 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applySchema } from "../../test/helpers/d1.ts";
 import app from "./index.ts";
-import type { Bindings } from "./types.ts";
-
-const typedEnv = env as unknown as Bindings;
 
 describe("security headers", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   it("sets X-Content-Type-Options, X-Frame-Options, HSTS, Referrer-Policy, and X-Robots-Tag on success responses", async () => {
     const res = await app.fetch(
       new Request("http://localhost/api/titles"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(200);
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
@@ -25,7 +22,7 @@ describe("security headers", () => {
   it("sets security headers on error responses", async () => {
     const res = await app.fetch(
       new Request("http://localhost/api/nonexistent"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(404);
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
@@ -35,7 +32,7 @@ describe("security headers", () => {
   it("sets security headers on responses produced by onError", async () => {
     const res = await app.fetch(
       new Request("http://localhost/api/titles/not-a-number"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(400);
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
@@ -47,24 +44,18 @@ describe("admin page existence concealment", () => {
   it("returns 404 for GET /admin.html", async () => {
     const res = await app.fetch(
       new Request("http://localhost/admin.html"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(404);
   });
 
   it("returns 404 for GET /admin", async () => {
-    const res = await app.fetch(
-      new Request("http://localhost/admin"),
-      typedEnv,
-    );
+    const res = await app.fetch(new Request("http://localhost/admin"), env);
     expect(res.status).toBe(404);
   });
 
   it("returns 404 for GET /admin/", async () => {
-    const res = await app.fetch(
-      new Request("http://localhost/admin/"),
-      typedEnv,
-    );
+    const res = await app.fetch(new Request("http://localhost/admin/"), env);
     expect(res.status).toBe(404);
   });
 });
@@ -77,7 +68,7 @@ describe("/:secret admin routing", () => {
   it("returns JSON 404 in test environment where ASSETS is not bound", async () => {
     const res = await app.fetch(
       new Request("http://localhost/test-token"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: string };
@@ -89,14 +80,14 @@ describe("/:secret admin routing", () => {
     // not by /:secret which only matches single-segment root paths.
     const res = await app.fetch(
       new Request("http://localhost/api/titles"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(200);
   });
 });
 
 describe("rate limiting", () => {
-  beforeEach(() => applySchema(typedEnv.DB));
+  beforeEach(() => applySchema(env.DB));
 
   const limiter = (success: boolean): RateLimit => ({
     limit: async () => ({ success }),
@@ -104,7 +95,7 @@ describe("rate limiting", () => {
 
   it("returns 429 with Retry-After when the global limiter rejects", async () => {
     const res = await app.fetch(new Request("http://localhost/api/titles"), {
-      ...typedEnv,
+      ...env,
       RATE_LIMITER: limiter(false),
     });
     expect(res.status).toBe(429);
@@ -113,7 +104,7 @@ describe("rate limiting", () => {
 
   it("passes through when limiters allow the request", async () => {
     const res = await app.fetch(new Request("http://localhost/api/titles"), {
-      ...typedEnv,
+      ...env,
       RATE_LIMITER: limiter(true),
       WRITE_RATE_LIMITER: limiter(true),
     });
@@ -122,7 +113,7 @@ describe("rate limiting", () => {
 
   it("does not apply the write limiter to GET requests", async () => {
     const res = await app.fetch(new Request("http://localhost/api/titles"), {
-      ...typedEnv,
+      ...env,
       WRITE_RATE_LIMITER: limiter(false),
     });
     expect(res.status).toBe(200);
@@ -138,7 +129,7 @@ describe("rate limiting", () => {
         },
         body: JSON.stringify({ title: "Blocked", year: 2024 }),
       }),
-      { ...typedEnv, WRITE_RATE_LIMITER: limiter(false) },
+      { ...env, WRITE_RATE_LIMITER: limiter(false) },
     );
     expect(res.status).toBe(429);
   });
@@ -148,7 +139,7 @@ describe("notFound", () => {
   it("returns JSON 404 for unknown /api paths", async () => {
     const res = await app.fetch(
       new Request("http://localhost/api/this-does-not-exist"),
-      typedEnv,
+      env,
     );
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: string };

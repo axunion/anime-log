@@ -1,8 +1,7 @@
 import app from "../../src/server/index.ts";
-import type { Bindings } from "../../src/server/types.ts";
 
 export async function callApp(
-  env: Bindings,
+  env: Env,
   options: {
     method?: string;
     path: string;

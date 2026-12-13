@@ -33,7 +33,7 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 - `routes/history.ts` — Watch history CRUD with `PUT /api/history/reorder` (accepts `{ ids: number[] }` for bulk sort_order update via D1 batch).
 - `routes/export.ts` — `GET /api/export/data` and `/api/export/history` — download all titles/cast/history as JSON.
 - `routes/import.ts` — `POST /api/import/data` and `/api/import/history` — full destructive replace (requires `?confirm=replace-all` and Bearer token).
-- `types.ts` — `Bindings = { DB: D1Database; API_TOKEN: string; ASSETS: Fetcher; RATE_LIMITER?: RateLimit; WRITE_RATE_LIMITER?: RateLimit }` and other server-internal types.
+- `types.ts` — server-internal row types. Binding types come from the generated `Env` (see Worker config below); `Env` merges every mode, so `ASSETS` and the rate limiters are optional because some modes leave them unbound.
 - `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll` helpers for D1 batch operations.
 - `lib/cast.ts` — cast input schema and insert-statement builder shared by the cast-writing routes.
 

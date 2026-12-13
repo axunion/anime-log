@@ -2,9 +2,8 @@ import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db/client";
 import { cast_members, history, titles } from "../db/schema";
-import type { Bindings } from "../types";
 
-export const exportRoutes = new Hono<{ Bindings: Bindings }>();
+export const exportRoutes = new Hono<{ Bindings: Env }>();
 
 exportRoutes.get("/data", async (c) => {
   const db = getDb(c.env.DB);
