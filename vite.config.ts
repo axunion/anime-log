@@ -8,12 +8,28 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
 const shared = resolve(__dirname, "src/shared");
 
-// `--mode e2e` (used by `pnpm e2e:server`) runs the Worker from e2e/wrangler.toml
-// against its own D1 state, leaving the developer's local data untouched.
+// `--mode e2e` (used by `pnpm e2e:server`) selects the e2e Worker config in
+// cloudflare.config.ts and its own D1 state, leaving the developer's local data untouched.
 export default defineConfig(({ mode }) => {
   const e2e = mode === "e2e";
   return {
-    root: "src/client",
+    publicDir: "src/client/public",
+    server: {
+      // The Vite root is the project root, so keep personal data and local
+      // secrets off the dev server (the first entries are Vite's defaults).
+      fs: {
+        deny: [
+          ".env",
+          ".env.*",
+          "*.{crt,pem,key,p12,pfx,cer,der}",
+          ".npmrc",
+          ".yarnrc.yml",
+          "**/.git/**",
+          ".dev.vars*",
+          `${resolve(__dirname, "data")}/**`,
+        ],
+      },
+    },
     resolve: {
       alias: {
         "@shared": shared,
@@ -22,14 +38,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       cloudflare({
-        configPath: resolve(
-          __dirname,
-          e2e ? "e2e/wrangler.toml" : "wrangler.toml",
-        ),
         persistState: {
           path: resolve(
             __dirname,
-            e2e ? ".wrangler/e2e-state" : ".wrangler/state",
+            e2e ? ".cloudflare/e2e-state" : ".cloudflare/state",
           ),
         },
       }),
@@ -38,18 +50,15 @@ export default defineConfig(({ mode }) => {
       transformer: "lightningcss",
     },
     build: {
-      outDir: resolve(__dirname, "dist"),
       cssMinify: "lightningcss",
     },
     environments: {
       client: {
         build: {
-          outDir: resolve(__dirname, "dist/client"),
-          emptyOutDir: true,
           rollupOptions: {
             input: {
-              main: resolve(__dirname, "src/client/index.html"),
-              admin: resolve(__dirname, "src/client/admin.html"),
+              main: resolve(__dirname, "index.html"),
+              admin: resolve(__dirname, "admin.html"),
             },
           },
         },

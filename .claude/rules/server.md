@@ -45,7 +45,7 @@ else { /* SET year = COALESCE(?, year) */ }
 - `app.notFound` proxies non-`/api` paths to ASSETS; `/api/*` always gets a JSON 404.
 - Over a rate limit → `429 { error: "Too Many Requests" }` with `Retry-After: 60`.
 - `authMiddleware` fails closed: 500 `"Server misconfigured"` when `API_TOKEN` is unset.
-- `ASSETS`, `RATE_LIMITER`, `WRITE_RATE_LIMITER` are unbound in tests; middleware must skip when a binding is absent. Rate-limit counters are per Cloudflare location and eventually consistent — abuse dampening, not exact accounting. `[[ratelimits]]` `period` must be 10 or 60.
+- `ASSETS`, `RATE_LIMITER`, `WRITE_RATE_LIMITER` are unbound in tests; middleware must skip when a binding is absent. Rate-limit counters are per Cloudflare location and eventually consistent — abuse dampening, not exact accounting. Rate-limit `period` in `cloudflare.config.ts` must be 10 or 60.
 
 ## Schema and migrations
 

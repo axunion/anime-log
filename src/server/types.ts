@@ -5,8 +5,8 @@ export type Bindings = {
   DB: D1Database;
   API_TOKEN: string;
   ASSETS: Fetcher;
-  // Optional: absent in test environments (wrangler.test.toml has no
-  // [[ratelimits]]); requests pass through unlimited when unbound.
+  // Optional: unbound in the test and e2e modes of cloudflare.config.ts;
+  // requests pass through unlimited when unbound.
   RATE_LIMITER?: RateLimit;
   WRITE_RATE_LIMITER?: RateLimit;
 };

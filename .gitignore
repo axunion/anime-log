@@ -5,11 +5,9 @@ node_modules/
 dist/
 .tsbuildinfo/
 
-# Cloudflare / Wrangler
-.wrangler/
-src/client/.wrangler/
-.dev.vars
-.dev.vars.*
+# Cloudflare: local state, Build Output, generated types, local secrets
+.cloudflare/
+.dev.vars*
 
 # Playwright output
 test-results/
