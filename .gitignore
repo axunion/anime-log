@@ -1,13 +1,10 @@
 # Dependencies
 node_modules/
 
-# Build output
-dist/
-.tsbuildinfo/
-
 # Cloudflare: local state, Build Output, generated types, local secrets
 .cloudflare/
 .dev.vars*
+.env*
 
 # Playwright output
 test-results/
