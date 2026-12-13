@@ -13,6 +13,10 @@ import { bindings, defineConfig } from "cf/config";
 // LOCAL_D1_ID; `pnpm db:migrate` and `pnpm e2e:server` pass the same value.
 const LOCAL_D1_ID = "4a6e1c0d-1f2b-4c3d-8e4f-5a6b7c8d9e0f";
 
+// The Worker tsconfig also type-checks this file through the generated types,
+// so declare the one Node global it reads instead of loading Node's types.
+declare const process: { env: Record<string, string | undefined> };
+
 export default defineConfig(({ mode }) => {
   const production = mode === "production";
   const e2e = mode === "e2e";
@@ -35,7 +39,7 @@ export default defineConfig(({ mode }) => {
   return {
     worker: {
       name: e2e ? "anime-log-e2e" : "anime-log",
-      compatibilityDate: "2025-01-01",
+      compatibilityDate: "2026-12-08",
       entrypoint: "src/server/index.ts",
       assets: { runWorkerFirst: true },
       env: {

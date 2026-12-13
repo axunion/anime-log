@@ -83,10 +83,10 @@ pnpm exec cf d1 raw 4a6e1c0d-1f2b-4c3d-8e4f-5a6b7c8d9e0f --local --sql "SELECT C
 
 - Vue plugin (`@vitejs/plugin-vue`) listed before `cloudflare()` in plugins array.
 - Vite's root is the project root because `@cloudflare/vite-plugin` 2 reads `cloudflare.config.ts` only from there; the HTML entries (`index.html`, `admin.html`) sit at the root for clean URLs, and `publicDir` points at `src/client/public`.
-- `environments.client.build` holds `rollupOptions.input` (not top-level `build`) — putting it at top-level causes `@cloudflare/vite-plugin` to inject HTML files into the worker bundle.
+- `environments.client.build` holds `rolldownOptions.input` (not top-level `build`) — at the top level the Worker build also takes the HTML files as entries and fails.
 - `persistState` — `.cloudflare/state` normally, `.cloudflare/e2e-state` under `--mode e2e`. `cf d1 ... --local` reads `.cloudflare/state` by default, so `pnpm db:migrate` and the dev server share one database.
 - `--mode e2e` (used by `pnpm e2e:server`) selects the `e2e` mode of `cloudflare.config.ts` and `.cloudflare/e2e-state`, so E2E runs get a fixed `API_TOKEN`, no rate limiters, and a database separate from local dev data.
-- `vite build` writes Build Output to `.cloudflare/output` (Worker bundle and client assets), which `cf deploy` uploads. Worker types are generated into `.cloudflare/types`.
+- `vite build` writes Build Output to `.cloudflare/output` (Worker bundle and client assets), which `cf deploy` uploads. Worker types (runtime APIs and the bindings in `cloudflare.config.ts`) are generated into `.cloudflare/types` by the plugin and by `cf workers types`, which `pnpm typecheck` runs first.
 
 ## Worker config (`cloudflare.config.ts`)
 

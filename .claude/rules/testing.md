@@ -14,8 +14,7 @@ paths: ["**/*.test.ts", "test/**", "e2e/**"]
 ## Server tests
 
 ```ts
-/// <reference types="@cloudflare/vitest-plugin/types" />
-import { env } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 const typedEnv = env as unknown as Bindings;
 
 beforeEach(async () => {

@@ -49,13 +49,10 @@ export default defineConfig(({ mode }) => {
     css: {
       transformer: "lightningcss",
     },
-    build: {
-      cssMinify: "lightningcss",
-    },
     environments: {
       client: {
         build: {
-          rollupOptions: {
+          rolldownOptions: {
             input: {
               main: resolve(__dirname, "index.html"),
               admin: resolve(__dirname, "admin.html"),

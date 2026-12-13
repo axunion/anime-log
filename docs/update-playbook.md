@@ -3,7 +3,7 @@
 Step-by-step recipes for the changes this project actually needs. Each recipe lists
 the files to touch, in order. Config files not mentioned here (tsconfig.*, vite.config.ts,
 cloudflare.config.ts, biome.json) almost never need changes — treat them as frozen infrastructure.
-When a binding or `compatibility_date` changes, edit `cloudflare.config.ts`: its one function
+When a binding or `compatibilityDate` changes, edit `cloudflare.config.ts`: its one function
 returns the config for every mode (production, development, `test` for vitest, `e2e`), so
 check that each mode still gets the bindings it should.
 

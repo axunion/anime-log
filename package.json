@@ -17,7 +17,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "cf workers types && vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.node.json",
     "check": "biome check && pnpm typecheck",
     "fix": "biome check --write",
     "gen:favicon": "node scripts/gen-favicon.mjs",
@@ -48,7 +48,6 @@
     "@biomejs/biome": "2.6.10",
     "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/vitest-plugin": "^1.11.3",
-    "@cloudflare/workers-types": "^5.20261210.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.1",
