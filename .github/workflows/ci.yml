@@ -36,11 +36,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Generate wrangler.toml from template
-        run: node scripts/render-wrangler-toml.mjs
-        env:
-          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID || '00000000-0000-0000-0000-000000000000' }}
-
       - run: pnpm check
 
       - run: pnpm test

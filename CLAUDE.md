@@ -6,11 +6,12 @@ Cloudflare Workers + D1 + Hono backend serving a Vue 3 MPA (viewer + admin). Ser
 
 All production changes go through GitHub Actions. No exceptions, including "emergencies":
 
-- ❌ `wrangler deploy`
-- ❌ `wrangler d1 migrations apply --remote`
+- ❌ Any `cf` command that calls the Cloudflare API: everything except `cf dev`, `cf build`, `cf workers types` (run by `pnpm typecheck`), `cf docs search`, `cf cli search`, `--help`, and commands run with `--local`. This covers `cf deploy`, `cf workers ...` (versions, triggers, secrets), `cf previews ...`, and `cf d1 ...` without `--local` — `cf` targets remote resources by default and auto-confirms prompts when non-interactive
 - ❌ Any script or command targeting a production URL or remote D1
 
-If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`, `pnpm build`, `pnpm db:migrate` (local D1), `pnpm seed:local` (localhost), `pnpm test:e2e` (its own local D1 under `.wrangler/e2e-state`), and read-only wrangler commands with `--local`.
+The local machine holds no Cloudflare credentials (no `cf auth` profile, no `CLOUDFLARE_API_TOKEN`); the deploy credentials live only in GitHub Secrets. `cf` can still deploy without credentials to a temporary account (`--temporary-account`), so `.claude/settings.json` denies `cf deploy`, `--temporary-account`, and `cf auth login`/`create`. Never ask the user to log in or to create a temporary account.
+
+If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`, `pnpm build`, `pnpm db:migrate` (local D1), `pnpm seed:local` (localhost), `pnpm test:e2e` (its own local D1 under `.cloudflare/e2e-state`), and read-only `cf d1 raw ... --local` queries.
 
 ## Project facts
 
@@ -22,7 +23,7 @@ If asked to run one, refuse and explain this policy. Allowed locally: `pnpm dev`
 - Tests live colocated as `*.test.ts` next to the code (client composables, `lib/api.ts` and `HistoryManager.vue` under happy-dom; server routes, middleware and `index.ts` under `@cloudflare/vitest-plugin`), with server helpers in `test/helpers/`, and E2E flows in `e2e/*.spec.ts`; new tests follow the neighbouring files.
 - Risk areas: `src/server/middleware/auth.ts` — guards every write; `src/server/index.ts` — rate limiting, `onError`, security headers, and the secret-URL admin concealment; `src/server/lib/batch.ts` — destructive replaces must never leave a table empty; `migrations/` + `src/server/db/schema.ts` — production D1 schema, applied by CI; the race-guarded composables in `src/client/composables/` — stale responses overwriting current state.
 - Conventions: this file, the files listed under "References" below, and `biome.json`
-- External APIs to look up rather than recall: Hono, Drizzle ORM / drizzle-kit / drizzle-zod, Zod 4, `@cloudflare/vite-plugin`, `@cloudflare/vitest-plugin`, Wrangler / D1, Vite 8, Vitest 5, Playwright, vuedraggable (versions pinned in `package.json`)
+- External APIs to look up rather than recall: Hono, Drizzle ORM / drizzle-kit / drizzle-zod, Zod 4, `@cloudflare/vite-plugin`, `@cloudflare/vitest-plugin`, `cf` CLI / `cloudflare.config.ts` / D1, Vite 8, Vitest 5, Playwright, vuedraggable (versions pinned in `package.json`)
 - Running the app: `pnpm dev` serves http://localhost:5173 (viewer at `/`, admin at `/<API_TOKEN>` with the value from `.dev.vars`); first run `pnpm db:migrate`, then with the dev server up `pnpm seed:local` loads `data/` into local D1.
 
 ## Workflow

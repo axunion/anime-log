@@ -4,7 +4,7 @@ import { defineConfig } from "drizzle-kit";
 
 function localD1Url(): string {
   try {
-    const dir = resolve(".wrangler/state/v3/d1/miniflare-D1DatabaseObject");
+    const dir = resolve(".cloudflare/state/v3/d1/miniflare-D1DatabaseObject");
     const file = readdirSync(dir).find(
       (f) => f.endsWith(".sqlite") && f !== "metadata.sqlite",
     );

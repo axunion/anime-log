@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect } from "@playwright/test";
 
-// Matches API_TOKEN in e2e/wrangler.toml; also the admin page's secret path.
+// Matches the e2e-mode API_TOKEN in cloudflare.config.ts; also the admin page's secret path.
 export const API_TOKEN = "e2e-token";
 
 type SeedTitle = { title: string; year: number; cast?: [string, string][] };

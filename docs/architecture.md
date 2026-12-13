@@ -9,10 +9,10 @@ This is a **Cloudflare Workers + D1 + Hono** backend serving a **Vue 3** MPA (tw
 ```
 Browser → Vite dev server (port 5173)
             ├── /api/*       → @cloudflare/vite-plugin → Worker (src/server/index.ts via Hono)
-            └── /*           → Static files (src/client/)
+            └── /*           → Static files (index.html, admin.html, src/client/)
 ```
 
-In production, the Worker serves everything: API routes via Hono, static assets from `dist/client/` via the `assets` binding.
+In production, the Worker serves everything: API routes via Hono, static assets (the client build in `.cloudflare/output`) via the `assets` binding.
 
 ## Shared (`src/shared/`)
 
@@ -26,7 +26,7 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 
 ## Server (`src/server/`)
 
-- `index.ts` — Hono app entry. Mounts five route modules. Global `onError` handles ZodError → 400 and UNIQUE constraint → 409. Admin page routing, ASSETS proxy, and per-IP rate limiting middleware are handled here (not in route modules). Rate limit bindings come from `[[ratelimits]]` in `wrangler.toml` (global: 300 req/min, writes: 60 req/min per IP per Cloudflare location); they are absent in tests and requests pass through unlimited.
+- `index.ts` — Hono app entry. Mounts five route modules. Global `onError` handles ZodError → 400 and UNIQUE constraint → 409. Admin page routing, ASSETS proxy, and per-IP rate limiting middleware are handled here (not in route modules). Rate limit bindings come from `cloudflare.config.ts` (global: 300 req/min, writes: 60 req/min per IP per Cloudflare location); they are absent in the `test` and `e2e` modes and requests pass through unlimited.
 - `middleware/auth.ts` — Bearer token middleware for write endpoints. Token configured via Cloudflare Dashboard in production, `.dev.vars` in local development.
 - `routes/titles.ts` — CRUD for titles + per-title cast routes (`GET/POST/PUT /:id/cast`).
 - `routes/cast.ts` — Cross-title voice actor search (`GET /api/cast?actor=...`) and individual cast PATCH/DELETE.
@@ -76,17 +76,21 @@ To add columns or tables: edit `schema.ts` → `pnpm db:generate` → `pnpm db:m
 
 To query the local D1 database directly:
 ```bash
-pnpm exec wrangler d1 execute anime-db --local --command "SELECT COUNT(*) FROM titles"
+pnpm exec cf d1 raw 4a6e1c0d-1f2b-4c3d-8e4f-5a6b7c8d9e0f --local --sql "SELECT COUNT(*) FROM titles"
 ```
 
 ## Vite config notes
 
 - Vue plugin (`@vitejs/plugin-vue`) listed before `cloudflare()` in plugins array.
-- `root: 'src/client'` — enables clean dev URLs (`/` instead of `/src/client/`).
-- `environments.client.build` holds `rollupOptions.input` (not top-level `build`) — putting it at top-level causes `@cloudflare/vite-plugin` to inject HTML files into the worker bundle.
-- `persistState: { path: resolve(__dirname, '.wrangler/state') }` — forces the plugin to use the project-root `.wrangler/state` instead of creating a separate one under `src/client/.wrangler/state`.
-- `--mode e2e` (used by `pnpm e2e:server`) switches the plugin to `e2e/wrangler.toml` and `.wrangler/e2e-state`, so E2E runs get a fixed `API_TOKEN`, no rate limiters, and a database separate from local dev data.
-- Worker build output goes to `dist/anime_log/`; client assets to `dist/client/`. The generated `dist/anime_log/wrangler.json` references `"assets": {"directory": "../client"}`.
+- Vite's root is the project root because `@cloudflare/vite-plugin` 2 reads `cloudflare.config.ts` only from there; the HTML entries (`index.html`, `admin.html`) sit at the root for clean URLs, and `publicDir` points at `src/client/public`.
+- `environments.client.build` holds `rolldownOptions.input` (not top-level `build`) — at the top level the Worker build also takes the HTML files as entries and fails.
+- `persistState` — `.cloudflare/state` normally, `.cloudflare/e2e-state` under `--mode e2e`. `cf d1 ... --local` reads `.cloudflare/state` by default, so `pnpm db:migrate` and the dev server share one database.
+- `--mode e2e` (used by `pnpm e2e:server`) selects the `e2e` mode of `cloudflare.config.ts` and `.cloudflare/e2e-state`, so E2E runs get a fixed `API_TOKEN`, no rate limiters, and a database separate from local dev data.
+- `vite build` writes Build Output to `.cloudflare/output` (Worker bundle and client assets), which `cf deploy` uploads. Worker types (runtime APIs and the bindings in `cloudflare.config.ts`) are generated into `.cloudflare/types` by the plugin and by `cf workers types`, which `pnpm typecheck` runs first.
+
+## Worker config (`cloudflare.config.ts`)
+
+One function returns the Worker config for each mode: `production` (`vite build`, `cf deploy`), `development` (`vite`), `test` (vitest), and `e2e`. Local D1 commands take a database ID, so the non-production modes share a fixed placeholder ID that `pnpm db:migrate` and `pnpm e2e:server` pass to `cf d1 migrations apply --local`. Production reads the real ID from `CLOUDFLARE_D1_DATABASE_ID`. `API_TOKEN` is a declared secret: `.dev.vars` in development, the deployed secret in production, a fixed value in `test` and `e2e`.
 
 ## Data management
 
@@ -110,16 +114,16 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 Workflow files are active in `.github/workflows/` (source of truth):
 
 - **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`, and a separate `e2e` job running `pnpm test:e2e` (Playwright, Chromium).
-- **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + build + `wrangler deploy --dry-run` without touching production. Set `dry_run=false` for a real deploy.
+- **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup
 
-1. `wrangler d1 create anime-db` → note the `database_id`
+1. `pnpm exec cf d1 create --name anime-db` → note the database ID
 2. Set `API_TOKEN` via Cloudflare Dashboard (Workers & Pages → `anime-log` → Settings → Variables and Secrets). Use a random 16–24 char string (e.g. `openssl rand -hex 12`). This value is also the admin URL path segment.
 3. Register three GitHub Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`
 4. Trigger Deploy with `dry_run=true` to verify, then `dry_run=false` for the first real deploy.
 
-`wrangler.toml` is committed with a `__DATABASE_ID__` placeholder. The CI/CD workflow replaces it with the real ID from `CLOUDFLARE_D1_DATABASE_ID` via `scripts/render-wrangler-toml.mjs`.
+The real deploy applies remote D1 migrations with `cf d1 migrations apply "$CLOUDFLARE_D1_DATABASE_ID"`, then runs `cf deploy`; `cloudflare.config.ts` reads the database ID from the same secret, so it never lives in the repository.
 
 ### Admin page access
 

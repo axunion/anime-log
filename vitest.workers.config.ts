@@ -12,12 +12,8 @@ export default defineConfig({
     },
   },
   plugins: [
-    cloudflareTest({
-      wrangler: { configPath: "./wrangler.test.toml" },
-      miniflare: {
-        bindings: { API_TOKEN: "test-token" },
-      },
-    }),
+    // Loads cloudflare.config.ts in its "test" mode (no ASSETS, no rate limiters).
+    cloudflareTest({ config: true }),
   ],
   test: {
     name: "server",

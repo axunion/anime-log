@@ -1,5 +1,4 @@
-/// <reference types="@cloudflare/vitest-plugin/types" />
-import { env } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApp } from "../../../test/helpers/app.ts";
 import {
