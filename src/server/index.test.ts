@@ -32,6 +32,16 @@ describe("security headers", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(res.headers.get("X-Frame-Options")).toBe("DENY");
   });
+
+  it("sets security headers on responses produced by onError", async () => {
+    const res = await app.fetch(
+      new Request("http://localhost/api/titles/not-a-number"),
+      typedEnv,
+    );
+    expect(res.status).toBe(400);
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+  });
 });
 
 describe("admin page existence concealment", () => {
