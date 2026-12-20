@@ -2,6 +2,7 @@ import {
   idParam,
   MAX_IMPORT_ROWS,
   MAX_NAME_LENGTH,
+  yearInput,
 } from "@shared/schemas/common";
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -17,7 +18,7 @@ import { authMiddleware } from "../middleware/auth";
 // undefined (omit) accepted.
 const displayNameInput = z.string().max(MAX_NAME_LENGTH).nullable().optional();
 
-const createHistory = createInsertSchema(history)
+const createHistory = createInsertSchema(history, { year: yearInput })
   .pick({
     title_id: true,
     display_name: true,
@@ -29,7 +30,7 @@ const reorderHistory = z.object({
   ids: z.array(z.number().int().positive()).max(MAX_IMPORT_ROWS),
 });
 
-const updateHistory = createInsertSchema(history)
+const updateHistory = createInsertSchema(history, { year: yearInput })
   .pick({ display_name: true, year: true })
   .partial()
   .extend({ display_name: displayNameInput });

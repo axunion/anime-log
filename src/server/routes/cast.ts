@@ -1,6 +1,7 @@
-import { idParam } from "@shared/schemas/common";
+import { idParam, MAX_NAME_LENGTH } from "@shared/schemas/common";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import { getDb } from "../db/client";
 import { cast_members, titles } from "../db/schema";
 import { castMemberInput } from "../lib/cast";
@@ -8,13 +9,13 @@ import { authMiddleware } from "../middleware/auth";
 
 const updateCastInput = castMemberInput.partial();
 
+// No stored actor name is longer than MAX_NAME_LENGTH, so a longer query can't match.
+const actorQuery = z.string().trim().min(1).max(MAX_NAME_LENGTH);
+
 export const castRoutes = new Hono<{ Bindings: Env }>();
 
 castRoutes.get("/", async (c) => {
-  const actor = (c.req.query("actor") ?? "").trim();
-  if (!actor) {
-    return c.json({ error: "actor query param required" }, 400);
-  }
+  const actor = actorQuery.parse(c.req.query("actor") ?? "");
 
   const db = getDb(c.env.DB);
   const rows = await db

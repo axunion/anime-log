@@ -11,6 +11,13 @@ describe("GET /api/cast", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 when the actor query is longer than any stored name", async () => {
+    const res = await callApp(env, {
+      path: `/cast?actor=${"a".repeat(201)}`,
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("returns matching cast entries across multiple titles", async () => {
     const id1 = await seedTitle(env.DB, { title: "Bleach", year: 2004 });
     const id2 = await seedTitle(env.DB, { title: "Naruto", year: 2002 });

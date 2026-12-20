@@ -171,7 +171,62 @@ describe("POST /api/import/data", () => {
     expect(rows[0].cast).toEqual([]);
   });
 
-  it("handles a title with more than 100 cast members (batch split)", async () => {
+  it("replaces titles and their cast in one atomic batch at real-library size", async () => {
+    const old = await seedTitle(env.DB, { title: "Old Anime", year: 2000 });
+    await seedCast(env.DB, old, [
+      { actor_name: "Old Actor", character_name: "Old Char" },
+    ]);
+    // A second batch call would run outside the first one's transaction, so a
+    // failure there could leave the new titles without their cast.
+    let batches = 0;
+    const DB = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "batch") {
+          return (stmts: D1PreparedStatement[]) => {
+            batches++;
+            if (batches > 1) throw new Error("second batch call");
+            return target.batch(stmts);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    // About the size of the owner's library: 400 titles, 16,000 cast rows.
+    const body = Array.from({ length: 400 }, (_, t) => ({
+      title: `Title ${t}`,
+      year: 2000,
+      cast: Array.from(
+        { length: 40 },
+        (_, c) => [`Actor ${t}-${c}`, `Char ${t}-${c}`] as [string, string],
+      ),
+    }));
+
+    const res = await callApp(
+      { ...env, DB },
+      {
+        method: "POST",
+        path: "/import/data?confirm=replace-all",
+        auth: true,
+        body,
+      },
+    );
+    expect(res.status).toBe(200);
+
+    const exported = await callApp(env, { path: "/export/data" });
+    const rows = (await exported.json()) as {
+      title: string;
+      cast: [string, string][];
+    }[];
+    expect(rows).toHaveLength(400);
+    expect(rows.every((r) => r.cast.length === 40)).toBe(true);
+    expect(rows.find((r) => r.title === "Title 7")?.cast[3]).toEqual([
+      "Actor 7-3",
+      "Char 7-3",
+    ]);
+  });
+
+  it("handles a title with more than 100 cast members (several insert statements)", async () => {
     const cast: [string, string][] = Array.from({ length: 105 }, (_, i) => [
       `Actor ${i}`,
       `Char ${i}`,
@@ -187,7 +242,7 @@ describe("POST /api/import/data", () => {
 
     const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as { cast: [string, string][] }[];
-    expect(rows[0].cast).toHaveLength(105);
+    expect(rows[0].cast).toEqual(cast);
   });
 });
 

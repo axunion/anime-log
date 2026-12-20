@@ -7,3 +7,7 @@ export const idParam = z.coerce.number().int().positive();
 export const MAX_NAME_LENGTH = 200;
 export const MAX_CAST_PER_TITLE = 500;
 export const MAX_IMPORT_ROWS = 10000;
+
+export const MIN_YEAR = 1900;
+export const MAX_YEAR = 2100;
+export const yearInput = z.number().int().min(MIN_YEAR).max(MAX_YEAR);

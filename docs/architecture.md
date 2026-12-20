@@ -34,8 +34,8 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 - `routes/export.ts` — `GET /api/export/data` and `/api/export/history` — download all titles/cast/history as JSON.
 - `routes/import.ts` — `POST /api/import/data` and `/api/import/history` — full destructive replace (requires `?confirm=replace-all` and Bearer token).
 - `types.ts` — server-internal row types. Binding types come from the generated `Env` (see Worker config below); `Env` merges every mode, so `ASSETS` and the rate limiters are optional because some modes leave them unbound.
-- `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll` helpers for D1 batch operations.
-- `lib/cast.ts` — cast input schema and insert-statement builder shared by the cast-writing routes.
+- `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll`, which runs statements in one D1 batch (one transaction).
+- `lib/cast.ts` — cast input schema and the multi-row insert builder (25 rows per statement) shared by the cast-writing routes.
 
 The `/:secret` admin route compares the path segment against `API_TOKEN` with `timingSafeEqual`. On match it serves `admin.html` with the token injected via `<meta name="x-api-token">`. Requests to `/admin.html`, `/admin`, and `/admin/` return 404 directly. Unmatched non-API paths proxy to `ASSETS`.
 

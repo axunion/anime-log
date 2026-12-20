@@ -75,6 +75,36 @@ describe("PUT /api/history/reorder", () => {
     ).all<{ id: number }>();
     expect(updated.results.map((r) => r.id)).toEqual([c, a, b]);
   });
+
+  it("reorders more than 100 entries in one request", async () => {
+    const id = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    // 25 rows per seed call keeps each insert under D1's 100 bound parameters.
+    for (let i = 0; i < 6; i++) {
+      await seedHistory(
+        env.DB,
+        Array.from({ length: 25 }, () => ({ title_id: id, year: 2020 })),
+      );
+    }
+    const rows = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY id",
+    ).all<{
+      id: number;
+    }>();
+    const reversed = rows.results.map((r) => r.id).reverse();
+
+    const res = await callApp(env, {
+      method: "PUT",
+      path: "/history/reorder",
+      auth: true,
+      body: { ids: reversed },
+    });
+    expect(res.status).toBe(200);
+
+    const updated = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY sort_order",
+    ).all<{ id: number }>();
+    expect(updated.results.map((r) => r.id)).toEqual(reversed);
+  });
 });
 
 describe("PATCH /api/history/:id", () => {
@@ -137,6 +167,36 @@ describe("POST /api/history validation", () => {
       path: "/history",
       auth: true,
       body: { title_id: id },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("history year range", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 400 when POST year is outside 1900-2100", async () => {
+    const id = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    const res = await callApp(env, {
+      method: "POST",
+      path: "/history",
+      auth: true,
+      body: { title_id: id, year: 1899 },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when PATCH year is outside 1900-2100", async () => {
+    const titleId = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    await seedHistory(env.DB, [{ title_id: titleId, year: 2020 }]);
+    const row = await env.DB.prepare("SELECT id FROM history LIMIT 1").first<{
+      id: number;
+    }>();
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: `/history/${row?.id}`,
+      auth: true,
+      body: { year: 2101 },
     });
     expect(res.status).toBe(400);
   });
