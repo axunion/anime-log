@@ -224,3 +224,28 @@ describe("DELETE /api/cast/:id", () => {
     expect(count?.n).toBe(0);
   });
 });
+
+describe("PATCH/DELETE /api/cast/:id on a missing id", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 404 for PATCH", async () => {
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: "/cast/999",
+      auth: true,
+      body: { actor_name: "A" },
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("returns 404 for DELETE", async () => {
+    const res = await callApp(env, {
+      method: "DELETE",
+      path: "/cast/999",
+      auth: true,
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+});

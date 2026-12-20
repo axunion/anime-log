@@ -2,18 +2,10 @@ import type { TitleDetail, VoiceResult } from "@shared/types.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockGet = vi.hoisted(() => vi.fn());
-const mockPost = vi.hoisted(() => vi.fn());
-const mockPut = vi.hoisted(() => vi.fn());
-const mockDel = vi.hoisted(() => vi.fn());
 
-vi.mock("../lib/api.ts", () => ({
-  get: mockGet,
-  post: mockPost,
-  put: mockPut,
-  del: mockDel,
-}));
+vi.mock("../lib/api.ts", () => ({ get: mockGet }));
 
-import { useCast } from "./useCast.ts";
+import { useCastView } from "./useCastView.ts";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -23,15 +15,12 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-describe("useCast", () => {
+describe("useCastView", () => {
   beforeEach(() => {
-    const { clearCast, clearVoice } = useCast();
+    const { clearCast, clearVoice } = useCastView();
     clearCast();
     clearVoice();
     mockGet.mockReset();
-    mockPost.mockReset();
-    mockPut.mockReset();
-    mockDel.mockReset();
   });
 
   it("keeps the latest cast response when requests resolve out of order", async () => {
@@ -43,7 +32,7 @@ describe("useCast", () => {
 
     const detailA: TitleDetail = { id: 1, title: "A", year: 2001, cast: [] };
     const detailB: TitleDetail = { id: 2, title: "B", year: 2002, cast: [] };
-    const { loadCast, selectedDetail } = useCast();
+    const { loadCast, selectedDetail } = useCastView();
 
     const p1 = loadCast(1);
     const p2 = loadCast(2);
@@ -62,7 +51,7 @@ describe("useCast", () => {
     mockGet.mockImplementationOnce(() => pending.promise);
 
     const detail: TitleDetail = { id: 1, title: "A", year: 2001, cast: [] };
-    const { loadCast, clearCast, selectedDetail } = useCast();
+    const { loadCast, clearCast, selectedDetail } = useCastView();
 
     const request = loadCast(1);
     clearCast();
@@ -85,7 +74,7 @@ describe("useCast", () => {
     const resultsB: VoiceResult[] = [
       { id: 2, title: "B", character_name: "Rival", title_id: 2, year: 2002 },
     ];
-    const { loadVoice, voiceResults, selectedActorName } = useCast();
+    const { loadVoice, voiceResults, selectedActorName } = useCastView();
 
     const p1 = loadVoice("Actor A");
     const p2 = loadVoice("Actor B");
@@ -114,7 +103,7 @@ describe("useCast", () => {
       { id: 1, title: "A", character_name: "Hero", title_id: 1, year: 2001 },
     ];
     const { loadVoice, clearVoice, voiceResults, selectedActorName } =
-      useCast();
+      useCastView();
 
     const request = loadVoice("Actor A");
     clearVoice();
@@ -128,7 +117,7 @@ describe("useCast", () => {
   it("clears selectedDetail when loadCast fails and the request is still current", async () => {
     mockGet.mockRejectedValueOnce(new Error("network error"));
 
-    const { loadCast, selectedDetail } = useCast();
+    const { loadCast, selectedDetail } = useCastView();
     // Pre-populate so we can verify it gets cleared on failure.
     selectedDetail.value = { id: 99, title: "Stale", year: 2000, cast: [] };
 
@@ -149,7 +138,7 @@ describe("useCast", () => {
       year: 2002,
       cast: [],
     };
-    const { loadCast, selectedDetail } = useCast();
+    const { loadCast, selectedDetail } = useCastView();
 
     // Start stale request (immediately rejected), then supersede with fresh one.
     const p1 = loadCast(1); // stale — token becomes outdated when p2 starts
@@ -167,7 +156,7 @@ describe("useCast", () => {
 
   it("sets castError when the current loadCast fails and clears it on the next load", async () => {
     mockGet.mockRejectedValueOnce(new Error("network error"));
-    const { loadCast, castError, castLoading } = useCast();
+    const { loadCast, castError, castLoading } = useCastView();
 
     await loadCast(1);
     expect(castError.value?.message).toBe("network error");
@@ -189,7 +178,7 @@ describe("useCast", () => {
     mockGet
       .mockImplementationOnce(() => Promise.reject(new Error("stale error")))
       .mockImplementationOnce(() => fresh.promise);
-    const { loadCast, castError, castLoading } = useCast();
+    const { loadCast, castError, castLoading } = useCastView();
 
     const p1 = loadCast(1);
     const p2 = loadCast(2);
@@ -204,7 +193,7 @@ describe("useCast", () => {
 
   it("clearCast resets castError and castLoading", async () => {
     mockGet.mockRejectedValueOnce(new Error("network error"));
-    const { loadCast, clearCast, castError, castLoading } = useCast();
+    const { loadCast, clearCast, castError, castLoading } = useCastView();
     await loadCast(1);
 
     mockGet.mockImplementationOnce(() => new Promise(() => {}));
@@ -217,7 +206,7 @@ describe("useCast", () => {
   it("does not update voiceResults or selectedActorName when loadVoice fails", async () => {
     mockGet.mockRejectedValueOnce(new Error("server error"));
 
-    const { loadVoice, voiceResults, selectedActorName } = useCast();
+    const { loadVoice, voiceResults, selectedActorName } = useCastView();
     await loadVoice("Actor");
 
     // Failure is discarded silently — panel stays blank rather than showing

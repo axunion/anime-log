@@ -252,3 +252,28 @@ describe("input size limits", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("PATCH/DELETE /api/titles/:id on a missing id", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 404 for PATCH", async () => {
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: "/titles/999",
+      auth: true,
+      body: { year: 2000 },
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("returns 404 for DELETE", async () => {
+    const res = await callApp(env, {
+      method: "DELETE",
+      path: "/titles/999",
+      auth: true,
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+});

@@ -52,7 +52,6 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
   - `useTitles.ts` — title list state with `error`/`loading`.
   - `useCastView.ts` — selected title detail (with `castError`/`castLoading`) + voice actor search, race guard; shared by the viewer and the admin cast editor.
   - `useCastEdit.ts` — admin: cast write operations (add, update, delete, replace).
-  - `useCast.ts` — compat shim re-exporting both `useCastView` and `useCastEdit`.
   - `useHistory.ts` — history list CRUD + reorder with `error`/`loading`.
   - `useConfirm.ts` — confirmation dialog state; pair with `<ConfirmDialog />` in each app's root `App.vue`.
   - `useDataPortability.ts` — import/export logic for admin toolbar.
