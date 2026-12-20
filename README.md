@@ -57,7 +57,7 @@ Opens at **http://localhost:5173**.
 
 **Via Admin UI (recommended):** Import → select `data.json` + `history.json`.
 
-**Via CLI:** place `data/data.json` and `data/history.json` in the project root, then:
+**Via CLI:** place the exported `data.json` and `history.json` in `data/`, then:
 
 ```bash
 pnpm seed:local   # requires pnpm dev running in another terminal

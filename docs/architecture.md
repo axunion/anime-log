@@ -1,6 +1,6 @@
 # Architecture Reference
 
-Detailed reference for this repo's structure. `CLAUDE.md` has the operational rules; this file has the "how it's wired" facts.
+Detailed reference for this repo's structure. `CLAUDE.md` and `.claude/rules/` have the operational rules; this file has the "how it's wired" facts.
 
 This is a **Cloudflare Workers + D1 + Hono** backend serving a **Vue 3** MPA (two pages: viewer and admin).
 
@@ -111,10 +111,7 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 
 ## Deployment
 
-Workflow files are active in `.github/workflows/` (source of truth):
-
-- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`, and a separate `e2e` job running `pnpm test:e2e` (Playwright, Chromium).
-- **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
+CI (`.github/workflows/ci.yml`) runs the checks on PRs and pushes to `main`, skipping docs-only changes. Deploy (`.github/workflows/deploy.yml`) is triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup
 
