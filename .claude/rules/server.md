@@ -34,7 +34,7 @@ else { /* SET year = COALESCE(?, year) */ }
 
 **Batches** (`src/server/lib/batch.ts`): `batchAll(db, stmts)` runs every statement in one `db.batch()` call, which D1 executes as one transaction (D1 documents no per-batch statement limit; a batch counts as one query toward the per-invocation limit, 50 on Free). Never split a batch: each call is its own transaction. Wrap delete statements with `asDeleteBatch()` (Drizzle's delete type doesn't satisfy `BatchItem`). For destructive replace, put the delete and every insert in the same `batchAll` so a failure never leaves a table empty; a child row whose parent is inserted in the same batch finds it with a subquery on a unique column (see `routes/import.ts`, `POST /api/titles`).
 
-**D1 parameter limit**: each statement allows at most 100 bound parameters, so a multi-row `INSERT ... VALUES` holds at most `floor(100 / boundColumns)` rows (titles: 2 columns → 50; cast: 4 including the title subquery's name → 25, `lib/cast.ts`). Split into one insert statement per chunk and run them all in one `batchAll`.
+**D1 parameter limit**: each statement allows at most 100 bound parameters, so a multi-row `INSERT ... VALUES` holds at most `floor(100 / boundColumns)` rows (titles: 2 columns → 50; cast: 4 including the title subquery's name → 25, `lib/cast.ts`; history: 4 → 25). Split rows with `chunk()` from `lib/batch.ts` into one statement per chunk and run them all in one `batchAll`; never one statement per row. Bulk updates use one `UPDATE ... SET col = CASE id WHEN ? THEN ? ... END WHERE id IN (...)` per chunk (3 parameters per id → 33, see `PUT /api/history/reorder`).
 
 ## `src/server/index.ts` pitfalls
 

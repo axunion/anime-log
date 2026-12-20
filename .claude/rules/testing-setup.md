@@ -19,7 +19,7 @@ beforeEach(async () => {
 });
 ```
 
-- Helpers in `test/helpers/`: `applySchema`, `seedTitle`, `seedCast`, `seedHistory` (`d1.ts`), and `callApp` (`app.ts`, wraps `app.fetch` with an `auth: true/false` option).
+- Helpers in `test/helpers/`: `applySchema`, `seedTitle`, `seedCast`, `seedHistory`, `seedManyHistory` (one-statement bulk seed), `recordBatches` (wraps a D1 binding to record each `batch()` call's statement count) (`d1.ts`), and `callApp` (`app.ts`, wraps `app.fetch` with an `auth: true/false` option).
 - Unbound bindings are tested by passing stubs in the env argument of `app.fetch()`, e.g. a rate limiter `{ limit: async () => ({ success }) }`.
 
 ## Client tests

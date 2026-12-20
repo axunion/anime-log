@@ -4,14 +4,14 @@ import {
   MAX_NAME_LENGTH,
   yearInput,
 } from "@shared/schemas/common";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { createInsertSchema } from "drizzle-zod";
 import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../db/client";
 import { history, titles } from "../db/schema";
-import { batchAll } from "../lib/batch";
+import { batchAll, chunk } from "../lib/batch";
 import { authMiddleware } from "../middleware/auth";
 
 // display_name is nullable — cap length while keeping null (clear) and
@@ -29,6 +29,10 @@ const createHistory = createInsertSchema(history, { year: yearInput })
 const reorderHistory = z.object({
   ids: z.array(z.number().int().positive()).max(MAX_IMPORT_ROWS),
 });
+
+// Each id binds 3 parameters (CASE id, its position, IN list), and D1 allows
+// 100 per statement.
+const REORDER_IDS_PER_UPDATE = 33;
 
 const updateHistory = createInsertSchema(history, { year: yearInput })
   .pick({ display_name: true, year: true })
@@ -111,12 +115,25 @@ historyRoutes.put("/reorder", authMiddleware, async (c) => {
     );
   }
 
-  const stmts: BatchItem<"sqlite">[] = body.ids.map(
-    (id, i) =>
+  const stmts = chunk(
+    body.ids.map((id, position) => ({ id, position })),
+    REORDER_IDS_PER_UPDATE,
+  ).map(
+    (part) =>
       db
         .update(history)
-        .set({ sort_order: i })
-        .where(eq(history.id, id)) as BatchItem<"sqlite">,
+        .set({
+          sort_order: sql`CASE ${history.id} ${sql.join(
+            part.map((p) => sql`WHEN ${p.id} THEN ${p.position}`),
+            sql` `,
+          )} END`,
+        })
+        .where(
+          inArray(
+            history.id,
+            part.map((p) => p.id),
+          ),
+        ) as BatchItem<"sqlite">,
   );
   await batchAll(db, stmts);
   return c.json({ ok: true });

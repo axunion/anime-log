@@ -5,6 +5,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { DB } from "../db/client";
 import { cast_members } from "../db/schema";
+import { chunk } from "./batch";
 
 export const castMemberInput = createInsertSchema(cast_members, {
   actor_name: z.string().min(1).max(MAX_NAME_LENGTH),
@@ -27,15 +28,9 @@ export function buildCastInsertStmts(
   db: DB,
   rows: CastRowInsert[],
 ): BatchItem<"sqlite">[] {
-  const stmts: BatchItem<"sqlite">[] = [];
-  for (let i = 0; i < rows.length; i += CAST_ROWS_PER_INSERT) {
-    stmts.push(
-      db
-        .insert(cast_members)
-        .values(rows.slice(i, i + CAST_ROWS_PER_INSERT)) as BatchItem<"sqlite">,
-    );
-  }
-  return stmts;
+  return chunk(rows, CAST_ROWS_PER_INSERT).map(
+    (part) => db.insert(cast_members).values(part) as BatchItem<"sqlite">,
+  );
 }
 
 export function castRows(

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { callApp } from "../../../test/helpers/app.ts";
 import {
   applySchema,
+  recordBatches,
   seedHistory,
+  seedManyHistory,
   seedTitle,
 } from "../../../test/helpers/d1.ts";
 
@@ -76,15 +78,10 @@ describe("PUT /api/history/reorder", () => {
     expect(updated.results.map((r) => r.id)).toEqual([c, a, b]);
   });
 
-  it("reorders more than 100 entries in one request", async () => {
+  it("reorders 1,000 entries in one batch of multi-row updates", async () => {
     const id = await seedTitle(env.DB, { title: "OP", year: 1999 });
-    // 25 rows per seed call keeps each insert under D1's 100 bound parameters.
-    for (let i = 0; i < 6; i++) {
-      await seedHistory(
-        env.DB,
-        Array.from({ length: 25 }, () => ({ title_id: id, year: 2020 })),
-      );
-    }
+    await seedManyHistory(env.DB, id, 1000);
+    const { DB, sizes } = recordBatches(env.DB);
     const rows = await env.DB.prepare(
       "SELECT id FROM history ORDER BY id",
     ).all<{
@@ -92,13 +89,18 @@ describe("PUT /api/history/reorder", () => {
     }>();
     const reversed = rows.results.map((r) => r.id).reverse();
 
-    const res = await callApp(env, {
-      method: "PUT",
-      path: "/history/reorder",
-      auth: true,
-      body: { ids: reversed },
-    });
+    const res = await callApp(
+      { ...env, DB },
+      {
+        method: "PUT",
+        path: "/history/reorder",
+        auth: true,
+        body: { ids: reversed },
+      },
+    );
     expect(res.status).toBe(200);
+    // 33 ids per UPDATE statement.
+    expect(sizes).toEqual([Math.ceil(1000 / 33)]);
 
     const updated = await env.DB.prepare(
       "SELECT id FROM history ORDER BY sort_order",

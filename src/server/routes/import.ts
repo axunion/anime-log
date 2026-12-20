@@ -12,11 +12,15 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../db/client";
 import { history, titles } from "../db/schema";
-import { asDeleteBatch, batchAll } from "../lib/batch";
+import { asDeleteBatch, batchAll, chunk } from "../lib/batch";
 import { buildCastInsertStmts, castRows } from "../lib/cast";
 import { authMiddleware } from "../middleware/auth";
 
 export const importRoutes = new Hono<{ Bindings: Env }>();
+
+// Bound parameters per row: titles 2, history 4; D1 allows 100 per statement.
+const TITLE_ROWS_PER_INSERT = 50;
+const HISTORY_ROWS_PER_INSERT = 25;
 
 const importName = z.string().min(1).max(MAX_NAME_LENGTH);
 const importYear = z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR);
@@ -61,20 +65,13 @@ importRoutes.post("/data", authMiddleware, async (c) => {
 
   const db = getDb(c.env.DB);
 
-  // D1 limits bound parameters to 100 per statement; titles has 2 columns → max 50 rows per chunk.
-  const TITLE_CHUNK = 50;
-  const chunks = Array.from(
-    { length: Math.ceil(body.length / TITLE_CHUNK) },
-    (_, i) => body.slice(i * TITLE_CHUNK, (i + 1) * TITLE_CHUNK),
-  );
-
   // Delete all titles (cascading to cast and history), then insert the new
   // titles and their cast in the same transaction, so a failure rolls the
   // delete back too. Cast rows find their title by its unique name.
-  const titleInsertStmts = chunks.map((chunk) =>
+  const titleInsertStmts = chunk(body, TITLE_ROWS_PER_INSERT).map((part) =>
     db
       .insert(titles)
-      .values(chunk.map((e) => ({ title: e.title, year: e.year }))),
+      .values(part.map((e) => ({ title: e.title, year: e.year }))),
   ) as BatchItem<"sqlite">[];
   const castStmts = buildCastInsertStmts(
     db,
@@ -118,15 +115,16 @@ importRoutes.post("/history", authMiddleware, async (c) => {
   }
 
   // Delete old history and insert the new entries in one transaction.
-  const insertStmts = body.map((e, i) =>
-    db.insert(history).values({
-      // biome-ignore lint/style/noNonNullAssertion: guaranteed non-null by orphan check above
-      title_id: titleMap.get(e.title)!,
-      display_name: e.name ?? null,
-      year: e.year,
-      sort_order: i,
-    }),
-  ) as BatchItem<"sqlite">[];
+  const rows = body.map((e, i) => ({
+    // biome-ignore lint/style/noNonNullAssertion: guaranteed non-null by orphan check above
+    title_id: titleMap.get(e.title)!,
+    display_name: e.name ?? null,
+    year: e.year,
+    sort_order: i,
+  }));
+  const insertStmts = chunk(rows, HISTORY_ROWS_PER_INSERT).map(
+    (part) => db.insert(history).values(part) as BatchItem<"sqlite">,
+  );
   await batchAll(db, [asDeleteBatch(db.delete(history)), ...insertStmts]);
 
   return c.json({ imported: body.length });
