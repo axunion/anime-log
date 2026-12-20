@@ -165,6 +165,55 @@ describe("useCast", () => {
     expect(selectedDetail.value).toEqual(freshDetail);
   });
 
+  it("sets castError when the current loadCast fails and clears it on the next load", async () => {
+    mockGet.mockRejectedValueOnce(new Error("network error"));
+    const { loadCast, castError, castLoading } = useCast();
+
+    await loadCast(1);
+    expect(castError.value?.message).toBe("network error");
+    expect(castLoading.value).toBe(false);
+
+    const pending = deferred<TitleDetail>();
+    mockGet.mockImplementationOnce(() => pending.promise);
+    const request = loadCast(1);
+    expect(castError.value).toBeNull();
+    expect(castLoading.value).toBe(true);
+
+    pending.resolve({ id: 1, title: "A", year: 2001, cast: [] });
+    await request;
+    expect(castLoading.value).toBe(false);
+  });
+
+  it("keeps castLoading and castError for the newest loadCast when a stale one fails", async () => {
+    const fresh = deferred<TitleDetail>();
+    mockGet
+      .mockImplementationOnce(() => Promise.reject(new Error("stale error")))
+      .mockImplementationOnce(() => fresh.promise);
+    const { loadCast, castError, castLoading } = useCast();
+
+    const p1 = loadCast(1);
+    const p2 = loadCast(2);
+    await p1;
+    expect(castError.value).toBeNull();
+    expect(castLoading.value).toBe(true);
+
+    fresh.resolve({ id: 2, title: "B", year: 2002, cast: [] });
+    await p2;
+    expect(castLoading.value).toBe(false);
+  });
+
+  it("clearCast resets castError and castLoading", async () => {
+    mockGet.mockRejectedValueOnce(new Error("network error"));
+    const { loadCast, clearCast, castError, castLoading } = useCast();
+    await loadCast(1);
+
+    mockGet.mockImplementationOnce(() => new Promise(() => {}));
+    void loadCast(2);
+    clearCast();
+    expect(castError.value).toBeNull();
+    expect(castLoading.value).toBe(false);
+  });
+
   it("does not update voiceResults or selectedActorName when loadVoice fails", async () => {
     mockGet.mockRejectedValueOnce(new Error("server error"));
 

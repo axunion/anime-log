@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Plus } from "@lucide/vue";
-import type { CastInput } from "@shared/types";
 import { computed, ref } from "vue";
 import Modal from "../../components/AppModal.vue";
 import { useTitles } from "../../composables/useTitles";
+import { parseCastTsv } from "../../lib/castInput";
 
 defineProps<{ open: boolean }>();
 
@@ -20,29 +20,14 @@ const castText = ref("");
 const saving = ref(false);
 const submitError = ref("");
 
-// Both fields are required by the server, so lines missing either are
-// reported instead of being sent (which would reject the whole title).
-const parsedCast = computed(() => {
-  const cast: CastInput[] = [];
-  const invalidLines: number[] = [];
-  castText.value.split("\n").forEach((line, i) => {
-    if (!line.trim()) return;
-    const [actor = "", character = ""] = line.split("\t");
-    if (actor.trim() && character.trim()) {
-      cast.push({ actor_name: actor.trim(), character_name: character.trim() });
-    } else {
-      invalidLines.push(i + 1);
-    }
-  });
-  return { cast, invalidLines };
-});
+const parsedCast = computed(() => parseCastTsv(castText.value));
 
 const canSubmit = computed(
   () =>
     !saving.value &&
     !!title.value.trim() &&
     !!Number(year.value) &&
-    parsedCast.value.invalidLines.length === 0,
+    parsedCast.value.invalid.length === 0,
 );
 
 function reset() {
@@ -91,8 +76,8 @@ async function onSubmit() {
 				placeholder="声優名&#9;役名（1行1件、タブ区切り）"
 				spellcheck="false"
 			/>
-			<p v-if="parsedCast.invalidLines.length" class="form-message">
-				{{ parsedCast.invalidLines.join(", ") }}行目: 声優名と役名をタブ区切りで入力してください
+			<p v-if="parsedCast.invalid.length" class="form-message">
+				{{ parsedCast.invalid.join(", ") }}行目: 声優名と役名をタブ区切りで入力してください
 			</p>
 			<p v-if="submitError" class="form-message" role="alert">{{ submitError }}</p>
 		</form>
@@ -108,10 +93,4 @@ async function onSubmit() {
 
 <style scoped>
 @import "../styles/admin-shared.css";
-
-.form-message {
-	color: var(--danger-color);
-	font-size: 12px;
-	margin: 0.5em 0 0;
-}
 </style>

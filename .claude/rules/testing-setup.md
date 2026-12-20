@@ -4,7 +4,7 @@ paths: ["**/*.test.ts", "test/**", "e2e/**"]
 
 # Testing Conventions
 
-- **client** (`vitest.client.config.ts`, happy-dom): composables, `lib/api.ts`, and `admin/components/HistoryManager.vue`, colocated as `*.test.ts`.
+- **client** (`vitest.client.config.ts`, happy-dom): composables, `lib/`, and the admin `HistoryManager.vue` and `CastEditor.vue`, colocated as `*.test.ts`.
 - **server** (`vitest.workers.config.ts`, `@cloudflare/vitest-plugin` loading the `test` mode of `cloudflare.config.ts`): routes, middleware, `index.ts`. `API_TOKEN` is `"test-token"`; `ASSETS` and the rate limiters are unbound.
 
 `pnpm test:e2e` runs the separate **e2e** suite (`playwright.config.ts`, `@playwright/test`, Chromium): user flows in `e2e/*.spec.ts`. `scripts/` is not tested. Playwright starts `pnpm e2e:server` on port 5174: `vite --mode e2e`, the `e2e` mode of `cloudflare.config.ts` (`API_TOKEN` is `"e2e-token"`, rate limiters unbound), and a fresh D1 under `.cloudflare/e2e-state`, so local dev data is never touched. First run locally: `pnpm exec playwright install chromium`.

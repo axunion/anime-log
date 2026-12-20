@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import Modal from "../../components/AppModal.vue";
 import { useCastEdit } from "../../composables/useCastEdit";
 import { useCastView } from "../../composables/useCastView";
+import { parseCastTsv, validateCast } from "../../lib/castInput";
 import CastEditorRow from "./CastEditorRow.vue";
 
 const props = defineProps<{
@@ -11,7 +12,8 @@ const props = defineProps<{
   selectedTitleName: string;
 }>();
 
-const { selectedDetail, loadCast } = useCastView();
+const { selectedDetail, castError, castLoading, loadCast, clearCast } =
+  useCastView();
 const { replaceCast } = useCastEdit();
 
 type CastRow = { key: number; actor_name: string; character_name: string };
@@ -20,9 +22,22 @@ let nextKey = 0;
 const rows = ref<CastRow[]>([]);
 const savedRows = ref<CastRow[]>([]);
 const saving = ref(false);
+const saveError = ref("");
 
 const bulkOpen = ref(false);
 const bulkText = ref("");
+
+// Editing is allowed only once the selected title's own cast has loaded, so a
+// failed or pending load is never mistaken for an empty cast and saved over it.
+const loaded = computed(
+  () =>
+    props.selectedTitleId !== null &&
+    !castLoading.value &&
+    selectedDetail.value?.id === props.selectedTitleId,
+);
+
+const validated = computed(() => validateCast(rows.value));
+const bulkParsed = computed(() => parseCastTsv(bulkText.value));
 
 const dirty = computed(
   () =>
@@ -40,6 +55,14 @@ const dirty = computed(
     ),
 );
 
+const canSave = computed(
+  () =>
+    loaded.value &&
+    dirty.value &&
+    !saving.value &&
+    validated.value.invalid.length === 0,
+);
+
 function castToRows(
   cast: { actor_name: string; character_name: string }[],
 ): CastRow[] {
@@ -52,20 +75,25 @@ function castToRows(
 
 watch(
   () => props.selectedTitleId,
-  async (id) => {
+  (id) => {
     bulkOpen.value = false;
     bulkText.value = "";
+    saveError.value = "";
+    rows.value = [];
+    savedRows.value = [];
     if (id === null) {
-      rows.value = [];
-      savedRows.value = [];
+      clearCast();
       return;
     }
-    await loadCast(id);
-    const cast = selectedDetail.value?.cast ?? [];
-    rows.value = castToRows(cast);
-    savedRows.value = castToRows(cast);
+    void loadCast(id);
   },
 );
+
+watch(selectedDetail, (detail) => {
+  if (!detail || detail.id !== props.selectedTitleId) return;
+  rows.value = castToRows(detail.cast);
+  savedRows.value = castToRows(detail.cast);
+});
 
 function clearAll() {
   rows.value = [];
@@ -73,6 +101,7 @@ function clearAll() {
 
 function onCancel() {
   rows.value = savedRows.value.map((r) => ({ ...r }));
+  saveError.value = "";
 }
 
 function removeRow(index: number) {
@@ -98,37 +127,28 @@ function cancelBulk() {
 }
 
 function commitBulk() {
-  const parsed = bulkText.value.split("\n").flatMap((line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return [];
-    const [actor = "", character = ""] = trimmed.split("\t");
-    return actor.trim()
-      ? [
-          {
-            key: nextKey++,
-            actor_name: actor.trim(),
-            character_name: character.trim(),
-          },
-        ]
-      : [];
-  });
-  rows.value.push(...parsed);
+  if (bulkParsed.value.invalid.length > 0) return;
+  rows.value.push(...castToRows(bulkParsed.value.cast));
   bulkOpen.value = false;
   bulkText.value = "";
 }
 
 async function onSave() {
-  if (props.selectedTitleId === null || !dirty.value) return;
+  const titleId = props.selectedTitleId;
+  if (titleId === null || !canSave.value) return;
+  const payload = validated.value.cast;
   saving.value = true;
+  saveError.value = "";
   try {
-    const payload = rows.value
-      .filter((r) => r.actor_name.trim())
-      .map(({ actor_name, character_name }) => ({
-        actor_name,
-        character_name,
-      }));
-    await replaceCast(props.selectedTitleId, payload);
+    await replaceCast(titleId, payload);
+    // Another title may have been selected meanwhile; its rows must stay its own.
+    if (props.selectedTitleId !== titleId) return;
+    // Show exactly what was stored: trimmed, with empty rows dropped.
+    rows.value = castToRows(payload);
     savedRows.value = castToRows(payload);
+  } catch (err) {
+    if (props.selectedTitleId !== titleId) return;
+    saveError.value = `保存に失敗しました: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
     saving.value = false;
   }
@@ -147,7 +167,7 @@ async function onSave() {
 			<button
 				class="btn btn--primary"
 				type="button"
-				:disabled="!selectedTitleId"
+				:disabled="!loaded"
 				@click="openBulk"
 			>
 				<ClipboardList :size="13" :stroke-width="2.5" />
@@ -156,7 +176,7 @@ async function onSave() {
 			<button
 				class="btn btn--ghost"
 				type="button"
-				:disabled="rows.length === 0"
+				:disabled="!loaded || rows.length === 0"
 				@click="clearAll"
 			>
 				<Trash2 :size="13" :stroke-width="2.5" />
@@ -172,14 +192,20 @@ async function onSave() {
 				spellcheck="false"
 				autofocus
 			/>
+			<p v-if="bulkParsed.invalid.length" class="form-message">
+				{{ bulkParsed.invalid.join(", ") }}行目: 声優名と役名をタブ区切りで入力してください
+			</p>
 			<template #footer>
 				<button class="btn btn--ghost" type="button" @click="cancelBulk">キャンセル</button>
-				<button class="btn btn--primary" type="button" :disabled="!bulkText.trim()" @click="commitBulk">
+				<button class="btn btn--primary" type="button" :disabled="!bulkParsed.cast.length || bulkParsed.invalid.length > 0" @click="commitBulk">
 					取り込む
 				</button>
 			</template>
 		</Modal>
 
+		<p v-if="castError" class="form-message" role="alert">
+			キャストを読み込めませんでした: {{ castError.message }}
+		</p>
 		<div class="cast-rows">
 			<CastEditorRow
 				v-for="(row, i) in rows"
@@ -191,6 +217,10 @@ async function onSave() {
 				@remove="removeRow(i)"
 			/>
 		</div>
+		<p v-if="validated.invalid.length" class="form-message">
+			{{ validated.invalid.join(", ") }}行目: 声優名と役名の両方を入力してください
+		</p>
+		<p v-if="saveError" class="form-message" role="alert">{{ saveError }}</p>
 		<div class="cast-footer">
 			<button
 				class="btn btn--ghost"
@@ -204,7 +234,7 @@ async function onSave() {
 			<button
 				class="btn btn--primary"
 				type="button"
-				:disabled="!dirty || saving"
+				:disabled="!canSave"
 				@click="onSave"
 			>
 				<Save :size="13" :stroke-width="2.5" />

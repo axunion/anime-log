@@ -26,9 +26,9 @@ paths: ["src/client/**"]
 
 - App-wide composables keep their state `ref`s at **module scope** so every caller shares one instance. Instance-scoped composables that take arguments (`useFilter`) declare refs inside the function and accept `Ref<T>` inputs.
 - Named export `useXxx` from `useXxx.ts`, returning all refs and functions.
-- Data-fetching composables expose `error` and `loading`; `fetchXxx` normalizes errors into `error` and does not re-throw.
+- Data-fetching composables expose `error` and `loading` (`useCastView`: `castError` and `castLoading` for `loadCast`; `loadVoice` failures just leave the panel blank); `fetchXxx` normalizes errors into `error` and does not re-throw.
 - Writes go through a local `mutate()` helper that runs the write plus a re-fetch, sets `error`, and **re-throws** (see `useTitles.ts`). Never patch the array in place.
 - Callers of re-throwing writes: wrap in try/catch and return early when there is success-only cleanup (e.g. clearing a form); template-bound handlers must also catch to avoid unhandled rejections. The error itself is shown by the App.vue banner.
 - Superseded async loads use `createRaceToken()` from `lib/raceToken.ts`: take `race.next()` before the request, drop the result if it no longer equals `race.current()`, and call `race.invalidate()` when clearing.
 - When viewer and admin needs diverge, split into `useFooView.ts` (read state, race guard, module-level state) and `useFooEdit.ts` (writes only, no state).
-- Deviation: `useCastEdit` writes don't re-fetch. `CastEditor.vue` rebuilds `savedRows` from the payload it saved. Any other caller must re-fetch via `useCastView().loadCast`.
+- Deviation: `useCastEdit` writes don't re-fetch. `CastEditor.vue` rebuilds `rows` and `savedRows` from the payload it saved, unless another title was selected meanwhile. Any other caller must re-fetch via `useCastView().loadCast`.

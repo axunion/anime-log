@@ -50,7 +50,7 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
   - `useAuth.ts` — token state, `setToken`, `getToken`. Token is injected via `<meta name="x-api-token">` on secret URL access and persisted to `localStorage`.
   - `useFilter.ts` — reactive text filter with multi-word regex.
   - `useTitles.ts` — title list state with `error`/`loading`.
-  - `useCastView.ts` — viewer: selected title detail + voice actor search, race guard.
+  - `useCastView.ts` — selected title detail (with `castError`/`castLoading`) + voice actor search, race guard; shared by the viewer and the admin cast editor.
   - `useCastEdit.ts` — admin: cast write operations (add, update, delete, replace).
   - `useCast.ts` — compat shim re-exporting both `useCastView` and `useCastEdit`.
   - `useHistory.ts` — history list CRUD + reorder with `error`/`loading`.
@@ -59,6 +59,7 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
 
 - `lib/api.ts` — Fetch wrapper. `get()` is unauthenticated; `post()`, `patch()`, `put()`, `del()` attach Bearer token.
 - `lib/raceToken.ts` — `createRaceToken()` for cancellable async loads.
+- `lib/castInput.ts` — `validateCast` / `parseCastTsv`: trims cast rows or tab-separated lines and reports the ones missing a name, shared by the title-add modal and the cast editor.
 - `styles/base.css` — Global CSS custom properties and resets.
 
 ## Database schema

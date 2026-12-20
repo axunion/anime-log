@@ -138,3 +138,9 @@
 .filter-clear:hover {
   color: var(--contrast-color);
 }
+
+.form-message {
+  color: var(--danger-color);
+  font-size: 12px;
+  margin: 0.5em 0 0;
+}
