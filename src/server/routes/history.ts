@@ -102,11 +102,12 @@ historyRoutes.put("/reorder", authMiddleware, async (c) => {
   const body = reorderHistory.parse(await c.req.json());
   const db = getDb(c.env.DB);
 
-  // Validate that ids exactly cover the current history set — no more, no fewer.
+  // Validate that ids cover the current history set exactly once each.
   const existing = await db.select({ id: history.id }).from(history);
   const existingIds = new Set(existing.map((h) => h.id));
   const valid =
     body.ids.length === existingIds.size &&
+    new Set(body.ids).size === body.ids.length &&
     body.ids.every((id) => existingIds.has(id));
   if (!valid) {
     return c.json(

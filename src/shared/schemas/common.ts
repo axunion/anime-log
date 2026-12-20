@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_YEAR, MIN_YEAR } from "../constants";
 
 export const idParam = z.coerce.number().int().positive();
 
@@ -8,6 +9,5 @@ export const MAX_NAME_LENGTH = 200;
 export const MAX_CAST_PER_TITLE = 500;
 export const MAX_IMPORT_ROWS = 10000;
 
-export const MIN_YEAR = 1900;
-export const MAX_YEAR = 2100;
+export { MAX_YEAR, MIN_YEAR };
 export const yearInput = z.number().int().min(MIN_YEAR).max(MAX_YEAR);

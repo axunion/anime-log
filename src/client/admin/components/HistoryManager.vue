@@ -7,6 +7,7 @@ import { useConfirm } from "../../composables/useConfirm";
 import { useFilter } from "../../composables/useFilter";
 import { useHistory } from "../../composables/useHistory";
 import { useTitles } from "../../composables/useTitles";
+import { parseYear } from "../../lib/year";
 import HistoryItem from "./HistoryItem.vue";
 
 const { confirm } = useConfirm();
@@ -55,8 +56,8 @@ function selectTitle(t: Title) {
 
 async function onAdd() {
   if (!selectTitleId.value) return;
-  const yr = Number(year.value);
-  if (!yr) return;
+  const yr = parseYear(year.value);
+  if (yr === null) return;
   try {
     await addHistory({
       title_id: Number(selectTitleId.value),

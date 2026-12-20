@@ -1,0 +1,28 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import TitleSearchItem from "./TitleSearchItem.vue";
+
+async function editYear(value: string) {
+  const wrapper = mount(TitleSearchItem, {
+    props: { id: 1, titleName: "Alpha", year: 2020, selected: false },
+  });
+  await wrapper.get(".action-buttons button").trigger("click");
+  const year = wrapper.get(".edit-input--year");
+  await year.setValue(value);
+  await year.trigger("keydown", { key: "Enter" });
+  return wrapper;
+}
+
+describe("TitleSearchItem", () => {
+  it("does not save a year outside 1900-2100", async () => {
+    const wrapper = await editYear("1850");
+    expect(wrapper.emitted("update")).toBeUndefined();
+  });
+
+  it("saves a year inside the range", async () => {
+    const wrapper = await editYear("2021");
+    expect(wrapper.emitted("update")).toEqual([
+      [1, { title: "Alpha", year: 2021 }],
+    ]);
+  });
+});

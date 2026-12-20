@@ -250,6 +250,27 @@ describe("PUT /api/history/reorder validation", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("returns 400 when ids repeat one entry in place of another", async () => {
+    const titleId = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    await seedHistory(env.DB, [
+      { title_id: titleId, year: 2020 },
+      { title_id: titleId, year: 2021 },
+      { title_id: titleId, year: 2022 },
+    ]);
+    const rows = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY sort_order",
+    ).all<{ id: number }>();
+    const [a, , c] = rows.results.map((r) => r.id);
+
+    const res = await callApp(env, {
+      method: "PUT",
+      path: "/history/reorder",
+      auth: true,
+      body: { ids: [a, a, c] },
+    });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("POST /api/history with non-existent title_id", () => {

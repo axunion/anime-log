@@ -2,6 +2,7 @@
 import { Check, Pencil, Trash2, X } from "@lucide/vue";
 import { ref, watchPostEffect } from "vue";
 import { useConfirm } from "../../composables/useConfirm";
+import { parseYear } from "../../lib/year";
 
 const props = defineProps<{
   id: number;
@@ -37,8 +38,8 @@ function cancelEdit(e: Event) {
 function commitEdit(e: Event) {
   e.stopPropagation();
   const title = editTitle.value.trim();
-  const year = Number(editYear.value);
-  if (title && year) {
+  const year = parseYear(editYear.value);
+  if (title && year !== null) {
     emit("update", props.id, { title, year });
   }
   editing.value = false;

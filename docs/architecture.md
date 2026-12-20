@@ -19,7 +19,7 @@ In production, the Worker serves everything: API routes via Hono, static assets 
 Types, schemas, and constants shared between server and client, imported via the `@shared` alias.
 
 - `types.ts` — Canonical API response types (`Title`, `CastMember`, `TitleDetail`, `HistoryEntry`, `VoiceResult`, `CastInput`). Import these on both sides instead of duplicating type definitions.
-- `constants.ts` — `Tab`, `AdminTab` union types derived from `as const` arrays. No Cloudflare-specific types here.
+- `constants.ts` — `Tab`, `AdminTab` union types derived from `as const` arrays, and `MIN_YEAR`/`MAX_YEAR` (kept out of `schemas/` so the client can import them without zod). No Cloudflare-specific types here.
 - `schemas/common.ts` — `idParam = z.coerce.number().int().positive()` for path parameter validation, plus input size caps (`MAX_NAME_LENGTH = 200`, `MAX_CAST_PER_TITLE = 500`, `MAX_IMPORT_ROWS = 10000`) applied to all string/array inputs in server schemas.
 
 Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` — they are not available in the client build.
@@ -58,6 +58,7 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
 
 - `lib/api.ts` — Fetch wrapper. `get()` is unauthenticated; `post()`, `patch()`, `put()`, `del()` attach Bearer token.
 - `lib/raceToken.ts` — `createRaceToken()` for cancellable async loads.
+- `lib/year.ts` — `parseYear`: a typed year within `MIN_YEAR`–`MAX_YEAR`, or null.
 - `lib/castInput.ts` — `validateCast` / `parseCastTsv`: trims cast rows or tab-separated lines and reports the ones missing a name, shared by the title-add modal and the cast editor.
 - `styles/base.css` — Global CSS custom properties and resets.
 

@@ -7,7 +7,7 @@ paths: ["src/client/**"]
 ## Shared rules
 
 - HTTP only through `lib/api.ts` (`get`, `post`, `patch`, `put`, `del`) — never raw `fetch`. Writes attach the token automatically.
-- Types from `@shared/types`.
+- Types from `@shared/types`. Year fields go through `parseYear()` from `lib/year.ts`, which accepts only `MIN_YEAR`–`MAX_YEAR` from `@shared/constants` (the server's range).
 - Token only via `useAuth()`, never `localStorage` directly. `useAuth`'s token is a plain `let`, not a `ref`: `admin/main.ts` sets it before mount and nothing reads it reactively.
 - `patch()` for partial updates; `put()` only for full-replacement endpoints.
 
@@ -16,7 +16,7 @@ paths: ["src/client/**"]
 - `<script setup lang="ts">` only, never the Options API (`defineComponent`, `data()`, `methods`); block order `<script>` → `<template>` → `<style scoped>`.
 - Type-only `defineProps<{...}>()` / `defineEmits<{...}>()` (with `withDefaults` when needed).
 - `v-for` always has `:key`. No direct DOM manipulation; use template refs.
-- Logic belongs in composables (they are unit-tested; components are covered mainly by the E2E flows).
+- Logic belongs in composables or `lib/` (they are unit-tested; components are covered by the E2E flows, plus component tests for some admin components).
 - Never `window.confirm()`/`alert()`/`prompt()`. Destructive actions use `await useConfirm().confirm({ message })`; `<ConfirmDialog />` is mounted once in each app's root `App.vue`.
 - Overlay UI uses `<Modal>` from `components/AppModal.vue` (`v-model:open`, `title`, `size`, `closeOnOverlay`, `closeOnEsc`, slots `header`/default/`footer`).
 - Admin add forms sit at the top of their section, right after `<h2 class="admin-section-title">`, as `<form class="admin-form" @submit.prevent="onAdd">`. Exception: titles — `TitleManager.vue` has only an add button that opens `TitleAddModal.vue`, because a title is always created together with its cast, and the new row is auto-selected and scrolled into view.

@@ -2,6 +2,7 @@
 import { GripVertical, ListFilter, Trash2 } from "@lucide/vue";
 import type { HistoryEntry } from "@shared/types";
 import { ref, watch } from "vue";
+import { parseYear } from "../../lib/year";
 
 const props = withDefaults(
   defineProps<{
@@ -31,8 +32,8 @@ watch(
 
 function onBlur() {
   const dn = displayName.value.trim() || null;
-  const yr = Number(year.value.trim());
-  if (!yr) {
+  const yr = parseYear(year.value);
+  if (yr === null) {
     year.value = String(props.entry.year);
     return;
   }
