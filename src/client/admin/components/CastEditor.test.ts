@@ -150,6 +150,103 @@ describe("CastEditor", () => {
     expect(locked()).toEqual([false, false, false, false, false]);
   });
 
+  it("locks only the title being saved", async () => {
+    const finishSave = new Map<number, () => void>();
+    replaceCastMock.mockImplementation(
+      (id: number) =>
+        new Promise<void>((resolve) => {
+          finishSave.set(id, resolve);
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+    const character = () => wrapper.get('input[placeholder="役名"]');
+
+    await character().setValue("Villain");
+    await button(wrapper, "保存").trigger("click");
+    await wrapper.setProps({ selectedTitleId: 2, selectedTitleName: "Beta" });
+    await flushPromises();
+    expect(character().attributes("disabled")).toBeUndefined();
+    expect(button(wrapper, "追加").attributes("disabled")).toBeUndefined();
+
+    await character().setValue("Rival");
+    await button(wrapper, "保存").trigger("click");
+    finishSave.get(1)?.();
+    await flushPromises();
+    expect(character().attributes("disabled")).toBeDefined();
+
+    finishSave.get(2)?.();
+    await flushPromises();
+    expect(character().attributes("disabled")).toBeUndefined();
+  });
+
+  it("reloads a title reselected mid-save and stays locked until it lands", async () => {
+    let finishSave!: () => void;
+    replaceCastMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+    const character = () =>
+      wrapper.get<HTMLInputElement>('input[placeholder="役名"]');
+
+    await character().setValue("Villain");
+    await button(wrapper, "保存").trigger("click");
+    await wrapper.setProps({ selectedTitleId: 2, selectedTitleName: "Beta" });
+    await flushPromises();
+    // This load reads the cast from before the save.
+    await wrapper.setProps({ selectedTitleId: 1, selectedTitleName: "Alpha" });
+    await flushPromises();
+    expect(character().attributes("disabled")).toBeDefined();
+
+    let finishLoad!: () => void;
+    loadCastMock.mockImplementation(async () => {
+      castLoading.value = true;
+      await new Promise<void>((resolve) => {
+        finishLoad = resolve;
+      });
+      selectedDetail.value = {
+        ...alpha,
+        cast: [{ id: 11, actor_name: "Actor A", character_name: "Stored" }],
+      };
+      castLoading.value = false;
+    });
+    finishSave();
+    await flushPromises();
+    expect(character().attributes("disabled")).toBeDefined();
+
+    finishLoad();
+    await flushPromises();
+    expect(character().element.value).toBe("Stored");
+    expect(character().attributes("disabled")).toBeUndefined();
+  });
+
+  it("does not import pasted rows while a save is in flight", async () => {
+    let finishSave!: () => void;
+    replaceCastMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+
+    await wrapper.get('input[placeholder="役名"]').setValue("Villain");
+    await button(wrapper, "追加").trigger("click");
+    await wrapper.get("textarea").setValue("Actor B\tRival");
+    await button(wrapper, "保存").trigger("click");
+    expect(button(wrapper, "取り込む").attributes("disabled")).toBeDefined();
+
+    finishSave();
+    await flushPromises();
+    await button(wrapper, "取り込む").trigger("click");
+    const actors = wrapper
+      .findAll<HTMLInputElement>('input[placeholder="声優名"]')
+      .map((i) => i.element.value);
+    expect(actors).toEqual(["Actor A", "Actor B"]);
+  });
+
   it("does not apply a save that finishes after another title was selected", async () => {
     let finishSave!: () => void;
     replaceCastMock.mockImplementation(

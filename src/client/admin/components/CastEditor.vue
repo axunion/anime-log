@@ -21,9 +21,10 @@ let nextKey = 0;
 
 const rows = ref<CastRow[]>([]);
 const savedRows = ref<CastRow[]>([]);
-// Also locks the rows: a finished save replaces them with what was stored, which
-// would discard anything typed meanwhile.
-const saving = ref(false);
+// Per title, because switching titles mid-save must not lock the newly selected one.
+const savingIds = ref(new Set<number>());
+// Bumped on every selection, so a save can tell its title was left and reselected.
+let selection = 0;
 const saveError = ref("");
 
 const bulkOpen = ref(false);
@@ -37,6 +38,16 @@ const loaded = computed(
     !castLoading.value &&
     selectedDetail.value?.id === props.selectedTitleId,
 );
+
+const saving = computed(
+  () =>
+    props.selectedTitleId !== null &&
+    savingIds.value.has(props.selectedTitleId),
+);
+
+// A finished load or save replaces the rows, which would discard anything typed
+// meanwhile.
+const locked = computed(() => !loaded.value || saving.value);
 
 const validated = computed(() => validateCast(rows.value));
 const bulkParsed = computed(() => parseCastTsv(bulkText.value));
@@ -58,11 +69,7 @@ const dirty = computed(
 );
 
 const canSave = computed(
-  () =>
-    loaded.value &&
-    dirty.value &&
-    !saving.value &&
-    validated.value.invalid.length === 0,
+  () => !locked.value && dirty.value && validated.value.invalid.length === 0,
 );
 
 function castToRows(
@@ -78,6 +85,7 @@ function castToRows(
 watch(
   () => props.selectedTitleId,
   (id) => {
+    selection++;
     bulkOpen.value = false;
     bulkText.value = "";
     saveError.value = "";
@@ -139,12 +147,18 @@ async function onSave() {
   const titleId = props.selectedTitleId;
   if (titleId === null || !canSave.value) return;
   const payload = validated.value.cast;
-  saving.value = true;
+  const savedSelection = selection;
+  savingIds.value.add(titleId);
   saveError.value = "";
   try {
     await replaceCast(titleId, payload);
     // Another title may have been selected meanwhile; its rows must stay its own.
     if (props.selectedTitleId !== titleId) return;
+    if (selection !== savedSelection) {
+      // The load started on reselection may have read the cast from before the save.
+      void loadCast(titleId);
+      return;
+    }
     // Show exactly what was stored: trimmed, with empty rows dropped.
     rows.value = castToRows(payload);
     savedRows.value = castToRows(payload);
@@ -152,7 +166,7 @@ async function onSave() {
     if (props.selectedTitleId !== titleId) return;
     saveError.value = `保存に失敗しました: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
-    saving.value = false;
+    savingIds.value.delete(titleId);
   }
 }
 </script>
@@ -169,7 +183,7 @@ async function onSave() {
 			<button
 				class="btn btn--primary"
 				type="button"
-				:disabled="!loaded || saving"
+				:disabled="locked"
 				@click="openBulk"
 			>
 				<ClipboardList :size="13" :stroke-width="2.5" />
@@ -178,7 +192,7 @@ async function onSave() {
 			<button
 				class="btn btn--ghost"
 				type="button"
-				:disabled="!loaded || saving || rows.length === 0"
+				:disabled="locked || rows.length === 0"
 				@click="clearAll"
 			>
 				<Trash2 :size="13" :stroke-width="2.5" />
@@ -199,7 +213,7 @@ async function onSave() {
 			</p>
 			<template #footer>
 				<button class="btn btn--ghost" type="button" @click="cancelBulk">キャンセル</button>
-				<button class="btn btn--primary" type="button" :disabled="!bulkParsed.cast.length || bulkParsed.invalid.length > 0" @click="commitBulk">
+				<button class="btn btn--primary" type="button" :disabled="locked || !bulkParsed.cast.length || bulkParsed.invalid.length > 0" @click="commitBulk">
 					取り込む
 				</button>
 			</template>
@@ -214,7 +228,7 @@ async function onSave() {
 				:key="row.key"
 				:actor-name="row.actor_name"
 				:character-name="row.character_name"
-				:disabled="saving"
+				:disabled="locked"
 				@update:actor-name="(v) => updateRow(i, 'actor_name', v)"
 				@update:character-name="(v) => updateRow(i, 'character_name', v)"
 				@remove="removeRow(i)"

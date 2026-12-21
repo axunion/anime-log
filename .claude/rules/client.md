@@ -31,4 +31,4 @@ paths: ["src/client/**"]
 - Callers of re-throwing writes: wrap in try/catch and return early when there is success-only cleanup (e.g. clearing a form); template-bound handlers must also catch to avoid unhandled rejections. The error itself is shown by the App.vue banner.
 - Superseded async loads use `createRaceToken()` from `lib/raceToken.ts`: take `race.next()` before the request, drop the result if it no longer equals `race.current()`, and call `race.invalidate()` when clearing.
 - When viewer and admin needs diverge, split into `useFooView.ts` (read state, race guard, module-level state) and `useFooEdit.ts` (writes only, no state).
-- Deviation: `useCastEdit` writes don't re-fetch. `CastEditor.vue` rebuilds `rows` and `savedRows` from the payload it saved, unless another title was selected meanwhile. Any other caller must re-fetch via `useCastView().loadCast`.
+- Deviation: `useCastEdit` writes don't re-fetch. `CastEditor.vue` rebuilds `rows` and `savedRows` from the payload it saved, unless another title was selected meanwhile; a title left and reselected mid-save is reloaded instead. Any other caller must re-fetch via `useCastView().loadCast`.
