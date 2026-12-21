@@ -33,6 +33,24 @@ describe("TitleSearchItem", () => {
     expect(wrapper.emitted("update")).toBeUndefined();
   });
 
+  it("explains a rejected year until it is corrected", async () => {
+    const wrapper = await editYear("202");
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "年は1900〜2100で入力してください",
+    );
+
+    await wrapper.get(".edit-input--year").setValue("2021");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("does not show the year message before the edit is submitted", async () => {
+    const wrapper = await editYear("202");
+    await wrapper.get(".edit-input--year").trigger("keydown", { key: "Esc" });
+    await wrapper.get(".action-buttons button").trigger("click");
+    await wrapper.get(".edit-input--year").setValue("20");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("saves a year inside the range", async () => {
     const wrapper = await editYear("2021");
     expect(wrapper.emitted("update")).toEqual([

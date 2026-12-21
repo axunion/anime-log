@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, Pencil, Trash2, X } from "@lucide/vue";
-import { ref, watchPostEffect } from "vue";
+import { MAX_YEAR, MIN_YEAR } from "@shared/constants";
+import { computed, ref, watchPostEffect } from "vue";
 import { useConfirm } from "../../composables/useConfirm";
 import { parseYear } from "../../lib/year";
 
@@ -22,11 +23,16 @@ const itemEl = ref<HTMLLIElement | null>(null);
 const editing = ref(false);
 const editTitle = ref("");
 const editYear = ref("");
+const yearRejected = ref(false);
+const showYearError = computed(
+  () => yearRejected.value && parseYear(editYear.value) === null,
+);
 
 function startEdit(e: Event) {
   e.stopPropagation();
   editTitle.value = props.titleName;
   editYear.value = String(props.year);
+  yearRejected.value = false;
   editing.value = true;
 }
 
@@ -40,7 +46,10 @@ function commitEdit(e: Event) {
   const title = editTitle.value.trim();
   const year = parseYear(editYear.value);
   // Stay in edit mode so a mistyped year doesn't discard the title edit too.
-  if (year === null) return;
+  if (year === null) {
+    yearRejected.value = true;
+    return;
+  }
   if (title) {
     emit("update", props.id, { title, year });
   }
@@ -89,6 +98,9 @@ async function onDelete(e: Event) {
 					<X :size="13" :stroke-width="2.5" />
 				</button>
 			</div>
+			<p v-if="showYearError" class="form-message edit-message" role="alert">
+				年は{{ MIN_YEAR }}〜{{ MAX_YEAR }}で入力してください
+			</p>
 		</template>
 		<template v-else>
 			<span class="item-title">{{ titleName }}</span>
@@ -106,6 +118,8 @@ async function onDelete(e: Event) {
 </template>
 
 <style scoped>
+@import "../styles/admin-shared.css";
+
 .search-item {
 	align-items: center;
 	border-radius: var(--radius-md);
@@ -121,6 +135,7 @@ async function onDelete(e: Event) {
 
 .search-item.editing {
 	cursor: default;
+	flex-wrap: wrap;
 }
 
 .search-item:hover {
@@ -202,8 +217,9 @@ async function onDelete(e: Event) {
 	outline: none;
 }
 
+/* Zero basis keeps the inputs and buttons on one line; only the message wraps. */
 .edit-input--title {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	min-width: 0;
 }
 
@@ -212,5 +228,10 @@ async function onDelete(e: Event) {
 	min-width: 0;
 	text-align: right;
 	width: 44px;
+}
+
+.edit-message {
+	flex: 0 0 100%;
+	margin: 0;
 }
 </style>
