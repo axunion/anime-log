@@ -19,6 +19,20 @@ describe("TitleSearchItem", () => {
     expect(wrapper.emitted("update")).toBeUndefined();
   });
 
+  it("keeps the edit open with its title when the year is rejected", async () => {
+    const wrapper = mount(TitleSearchItem, {
+      props: { id: 1, titleName: "Alpha", year: 2020, selected: false },
+    });
+    await wrapper.get(".action-buttons button").trigger("click");
+    await wrapper.get(".edit-input--title").setValue("Beta");
+    await wrapper.get(".edit-input--year").setValue("202");
+    await wrapper.get(".btn-action--confirm").trigger("click");
+
+    const title = wrapper.get<HTMLInputElement>(".edit-input--title");
+    expect(title.element.value).toBe("Beta");
+    expect(wrapper.emitted("update")).toBeUndefined();
+  });
+
   it("saves a year inside the range", async () => {
     const wrapper = await editYear("2021");
     expect(wrapper.emitted("update")).toEqual([

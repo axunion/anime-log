@@ -39,7 +39,9 @@ function commitEdit(e: Event) {
   e.stopPropagation();
   const title = editTitle.value.trim();
   const year = parseYear(editYear.value);
-  if (title && year !== null) {
+  // Stay in edit mode so a mistyped year doesn't discard the title edit too.
+  if (year === null) return;
+  if (title) {
     emit("update", props.id, { title, year });
   }
   editing.value = false;
