@@ -21,6 +21,8 @@ let nextKey = 0;
 
 const rows = ref<CastRow[]>([]);
 const savedRows = ref<CastRow[]>([]);
+// Also locks the rows: a finished save replaces them with what was stored, which
+// would discard anything typed meanwhile.
 const saving = ref(false);
 const saveError = ref("");
 
@@ -167,7 +169,7 @@ async function onSave() {
 			<button
 				class="btn btn--primary"
 				type="button"
-				:disabled="!loaded"
+				:disabled="!loaded || saving"
 				@click="openBulk"
 			>
 				<ClipboardList :size="13" :stroke-width="2.5" />
@@ -176,7 +178,7 @@ async function onSave() {
 			<button
 				class="btn btn--ghost"
 				type="button"
-				:disabled="!loaded || rows.length === 0"
+				:disabled="!loaded || saving || rows.length === 0"
 				@click="clearAll"
 			>
 				<Trash2 :size="13" :stroke-width="2.5" />
@@ -212,6 +214,7 @@ async function onSave() {
 				:key="row.key"
 				:actor-name="row.actor_name"
 				:character-name="row.character_name"
+				:disabled="saving"
 				@update:actor-name="(v) => updateRow(i, 'actor_name', v)"
 				@update:character-name="(v) => updateRow(i, 'character_name', v)"
 				@remove="removeRow(i)"

@@ -125,6 +125,31 @@ describe("CastEditor", () => {
     expect(button(wrapper, "保存").attributes("disabled")).toBeDefined();
   });
 
+  it("locks the rows while a save is in flight", async () => {
+    let finishSave!: () => void;
+    replaceCastMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+    const locked = () =>
+      [
+        ...wrapper.findAll(".cast-row input, .cast-row button"),
+        button(wrapper, "追加"),
+        button(wrapper, "クリア"),
+      ].map((el) => el.attributes("disabled") !== undefined);
+
+    await wrapper.get('input[placeholder="役名"]').setValue("Villain");
+    await button(wrapper, "保存").trigger("click");
+    expect(locked()).toEqual([true, true, true, true, true]);
+
+    finishSave();
+    await flushPromises();
+    expect(locked()).toEqual([false, false, false, false, false]);
+  });
+
   it("does not apply a save that finishes after another title was selected", async () => {
     let finishSave!: () => void;
     replaceCastMock.mockImplementation(
