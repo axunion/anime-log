@@ -214,12 +214,76 @@ describe("CastEditor", () => {
     });
     finishSave();
     await flushPromises();
-    expect(character().attributes("disabled")).toBeDefined();
+    expect(wrapper.findAll(".cast-row")).toHaveLength(0);
+    expect(button(wrapper, "追加").attributes("disabled")).toBeDefined();
 
     finishLoad();
     await flushPromises();
     expect(character().element.value).toBe("Stored");
     expect(character().attributes("disabled")).toBeUndefined();
+  });
+
+  it("does not keep the pre-save cast when the reload after a reselected save fails", async () => {
+    let finishSave!: () => void;
+    replaceCastMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+
+    await wrapper.get('input[placeholder="役名"]').setValue("Villain");
+    await button(wrapper, "保存").trigger("click");
+    await wrapper.setProps({ selectedTitleId: 2, selectedTitleName: "Beta" });
+    await flushPromises();
+    await wrapper.setProps({ selectedTitleId: 1, selectedTitleName: "Alpha" });
+    await flushPromises();
+
+    loadCastMock.mockImplementation(async () => {
+      selectedDetail.value = null;
+      castError.value = new Error("network error");
+    });
+    finishSave();
+    await flushPromises();
+
+    expect(wrapper.findAll(".cast-row")).toHaveLength(0);
+    expect(wrapper.get('[role="alert"]').text()).toContain("network error");
+  });
+
+  it("reloads a reselected title whose save failed, since it may still have been stored", async () => {
+    let failSave!: (err: Error) => void;
+    replaceCastMock.mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          failSave = reject;
+        }),
+    );
+    const wrapper = await mountWithTitle(1);
+
+    await wrapper.get('input[placeholder="役名"]').setValue("Villain");
+    await button(wrapper, "保存").trigger("click");
+    await wrapper.setProps({ selectedTitleId: 2, selectedTitleName: "Beta" });
+    await flushPromises();
+    await wrapper.setProps({ selectedTitleId: 1, selectedTitleName: "Alpha" });
+    await flushPromises();
+
+    loadCastMock.mockImplementation(async () => {
+      selectedDetail.value = {
+        ...alpha,
+        cast: [{ id: 11, actor_name: "Actor A", character_name: "Villain" }],
+      };
+    });
+    failSave(new Error("Gateway Timeout"));
+    await flushPromises();
+
+    const character = wrapper.get<HTMLInputElement>(
+      'input[placeholder="役名"]',
+    );
+    expect(character.element.value).toBe("Villain");
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "保存に失敗しました: Gateway Timeout",
+    );
   });
 
   it("does not import pasted rows while a save is in flight", async () => {

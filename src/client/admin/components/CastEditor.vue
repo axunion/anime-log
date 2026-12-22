@@ -143,6 +143,13 @@ function commitBulk() {
   bulkText.value = "";
 }
 
+// Empties the rows first so a failed reload leaves no stale cast behind.
+function reloadCast(titleId: number) {
+  rows.value = [];
+  savedRows.value = [];
+  void loadCast(titleId);
+}
+
 async function onSave() {
   const titleId = props.selectedTitleId;
   if (titleId === null || !canSave.value) return;
@@ -157,7 +164,7 @@ async function onSave() {
     if (props.selectedTitleId !== titleId) return;
     if (selection !== savedSelection) {
       // The load started on reselection may have read the cast from before the save.
-      void loadCast(titleId);
+      reloadCast(titleId);
       return;
     }
     // Show exactly what was stored: trimmed, with empty rows dropped.
@@ -170,6 +177,10 @@ async function onSave() {
       props.selectedTitleId === titleId
         ? `保存に失敗しました: ${message}`
         : `「${titleName}」の保存に失敗しました: ${message}`;
+    // A failed request may still have been stored, after the reselection load read the cast.
+    if (props.selectedTitleId === titleId && selection !== savedSelection) {
+      reloadCast(titleId);
+    }
   } finally {
     savingIds.value.delete(titleId);
   }
