@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { callApp } from "../../../test/helpers/app.ts";
 import {
   applySchema,
+  recordBatches,
   seedCast,
   seedHistory,
   seedTitle,
@@ -171,7 +172,50 @@ describe("POST /api/import/data", () => {
     expect(rows[0].cast).toEqual([]);
   });
 
-  it("handles a title with more than 100 cast members (batch split)", async () => {
+  it("replaces titles and their cast in one atomic batch at real-library size", async () => {
+    const old = await seedTitle(env.DB, { title: "Old Anime", year: 2000 });
+    await seedCast(env.DB, old, [
+      { actor_name: "Old Actor", character_name: "Old Char" },
+    ]);
+    // A second batch call would run outside the first one's transaction, so a
+    // failure there could leave the new titles without their cast.
+    const { DB, sizes } = recordBatches(env.DB);
+    // About the size of the owner's library: 400 titles, 16,000 cast rows.
+    const body = Array.from({ length: 400 }, (_, t) => ({
+      title: `Title ${t}`,
+      year: 2000,
+      cast: Array.from(
+        { length: 40 },
+        (_, c) => [`Actor ${t}-${c}`, `Char ${t}-${c}`] as [string, string],
+      ),
+    }));
+
+    const res = await callApp(
+      { ...env, DB },
+      {
+        method: "POST",
+        path: "/import/data?confirm=replace-all",
+        auth: true,
+        body,
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(sizes).toHaveLength(1);
+
+    const exported = await callApp(env, { path: "/export/data" });
+    const rows = (await exported.json()) as {
+      title: string;
+      cast: [string, string][];
+    }[];
+    expect(rows).toHaveLength(400);
+    expect(rows.every((r) => r.cast.length === 40)).toBe(true);
+    expect(rows.find((r) => r.title === "Title 7")?.cast[3]).toEqual([
+      "Actor 7-3",
+      "Char 7-3",
+    ]);
+  });
+
+  it("handles a title with more than 100 cast members (several insert statements)", async () => {
     const cast: [string, string][] = Array.from({ length: 105 }, (_, i) => [
       `Actor ${i}`,
       `Char ${i}`,
@@ -187,7 +231,7 @@ describe("POST /api/import/data", () => {
 
     const exported = await callApp(env, { path: "/export/data" });
     const rows = (await exported.json()) as { cast: [string, string][] }[];
-    expect(rows[0].cast).toHaveLength(105);
+    expect(rows[0].cast).toEqual(cast);
   });
 });
 
@@ -286,6 +330,32 @@ describe("POST /api/import/history", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe("Eva");
     expect(rows[0].cast).toHaveLength(1);
+  });
+
+  it("imports the maximum history rows in one batch of multi-row inserts", async () => {
+    await seedTitle(env.DB, { title: "OP", year: 1999 });
+    const { DB, sizes } = recordBatches(env.DB);
+    const body = Array.from({ length: 10000 }, (_, i) => ({
+      title: "OP",
+      year: 1900 + (i % 200),
+    }));
+
+    const res = await callApp(
+      { ...env, DB },
+      {
+        method: "POST",
+        path: "/import/history?confirm=replace-all",
+        auth: true,
+        body,
+      },
+    );
+    expect(res.status).toBe(200);
+    // One delete plus 25 rows per insert statement.
+    expect(sizes).toEqual([1 + 10000 / 25]);
+
+    const exported = await callApp(env, { path: "/export/history" });
+    const rows = (await exported.json()) as { year: number }[];
+    expect(rows.map((r) => r.year)).toEqual(body.map((e) => e.year));
   });
 
   it("accepts empty array and clears history", async () => {

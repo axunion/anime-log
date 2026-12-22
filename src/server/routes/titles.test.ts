@@ -114,6 +114,41 @@ describe("POST /api/titles validation", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 when year is outside 1900-2100", async () => {
+    for (const year of [1899, 2101]) {
+      const res = await callApp(env, {
+        method: "POST",
+        path: "/titles",
+        auth: true,
+        body: { title: `Test ${year}`, year },
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("accepts the boundary years 1900 and 2100", async () => {
+    for (const year of [1900, 2100]) {
+      const res = await callApp(env, {
+        method: "POST",
+        path: "/titles",
+        auth: true,
+        body: { title: `Test ${year}`, year },
+      });
+      expect(res.status).toBe(201);
+    }
+  });
+
+  it("returns 400 when PATCH sets year outside 1900-2100", async () => {
+    const id = await seedTitle(env.DB, { title: "Test", year: 2000 });
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: `/titles/${id}`,
+      auth: true,
+      body: { year: 2101 },
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("returns 400 when year is a string", async () => {
     const res = await callApp(env, {
       method: "POST",
@@ -215,5 +250,30 @@ describe("input size limits", () => {
       body: { cast },
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PATCH/DELETE /api/titles/:id on a missing id", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 404 for PATCH", async () => {
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: "/titles/999",
+      auth: true,
+      body: { year: 2000 },
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("returns 404 for DELETE", async () => {
+    const res = await callApp(env, {
+      method: "DELETE",
+      path: "/titles/999",
+      auth: true,
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
   });
 });

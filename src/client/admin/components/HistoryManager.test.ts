@@ -167,4 +167,20 @@ describe("HistoryManager", () => {
       year: 2024,
     });
   });
+
+  it("does not submit a year outside 1900-2100", async () => {
+    const wrapper = mount(HistoryManager, {
+      global: { stubs: { draggable: DraggableStub, HistoryItem: true } },
+    });
+
+    const searchInput = wrapper.get('input[placeholder="タイトルを検索"]');
+    await searchInput.trigger("focus");
+    await searchInput.setValue("One");
+    await wrapper.get(".title-suggest li").trigger("mousedown");
+    await wrapper.get('input[placeholder="年"]').setValue("1850");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(addHistoryMock).not.toHaveBeenCalled();
+  });
 });

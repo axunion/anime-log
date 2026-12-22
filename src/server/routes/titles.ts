@@ -2,20 +2,21 @@ import {
   idParam,
   MAX_CAST_PER_TITLE,
   MAX_NAME_LENGTH,
+  yearInput,
 } from "@shared/schemas/common";
 import { eq, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 import { createInsertSchema } from "drizzle-zod";
 import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../db/client";
 import { cast_members, titles } from "../db/schema";
-import { batchAll } from "../lib/batch";
-import { buildCastInsertStmts, castMemberInput } from "../lib/cast";
+import { asBatch, asDeleteBatch, batchAll } from "../lib/batch";
+import { buildCastInsertStmts, castMemberInput, castRows } from "../lib/cast";
 import { authMiddleware } from "../middleware/auth";
 
 const createTitle = createInsertSchema(titles, {
   title: z.string().min(1).max(MAX_NAME_LENGTH),
+  year: yearInput,
 })
   .pick({ title: true, year: true })
   .extend({
@@ -24,6 +25,7 @@ const createTitle = createInsertSchema(titles, {
 
 const updateTitle = createInsertSchema(titles, {
   title: z.string().min(1).max(MAX_NAME_LENGTH),
+  year: yearInput,
 })
   .pick({ title: true, year: true })
   .partial();
@@ -71,33 +73,21 @@ titlesRoutes.post("/", authMiddleware, async (c) => {
   const body = createTitle.parse(await c.req.json());
   const db = getDb(c.env.DB);
 
-  const [titleResult] = await db
-    .insert(titles)
-    .values({ title: body.title, year: body.year })
-    .returning({ id: titles.id });
+  // One batch is one transaction, so a failed cast insert also undoes the title.
+  // The cast finds the new title by its unique name.
+  const titleId = sql`(SELECT ${titles.id} FROM ${titles} WHERE ${titles.title} = ${body.title})`;
+  const [inserted] = await db.batch(
+    asBatch([
+      db
+        .insert(titles)
+        .values({ title: body.title, year: body.year })
+        .returning({ id: titles.id }),
+      ...buildCastInsertStmts(db, castRows(titleId, body.cast ?? [])),
+    ]),
+  );
+  const [{ id }] = inserted as { id: number }[];
 
-  if (!titleResult) return c.json({ error: "Internal Server Error" }, 500);
-
-  if (body.cast && body.cast.length > 0) {
-    const castStmts = buildCastInsertStmts(db, titleResult.id, body.cast);
-    try {
-      await batchAll(db, castStmts);
-    } catch (err) {
-      // Compensate: delete the orphan title row if cast batch fails.
-      // Suppress and log compensation errors so the original error is always re-thrown.
-      try {
-        await db.delete(titles).where(eq(titles.id, titleResult.id));
-      } catch (cleanupErr) {
-        console.error(
-          "[POST /api/titles] Compensation delete failed:",
-          cleanupErr,
-        );
-      }
-      throw err;
-    }
-  }
-
-  return c.json({ id: titleResult.id }, 201);
+  return c.json({ id }, 201);
 });
 
 titlesRoutes.patch("/:id", authMiddleware, async (c) => {
@@ -176,14 +166,11 @@ titlesRoutes.put("/:id/cast", authMiddleware, async (c) => {
     .get();
   if (!title) return c.json({ error: "Not found" }, 404);
 
-  const deleteStmt = db
-    .delete(cast_members)
-    .where(eq(cast_members.title_id, titleId));
-  const insertStmts = buildCastInsertStmts(db, titleId, body.cast);
-  const allStmts: BatchItem<"sqlite">[] = [
-    deleteStmt as BatchItem<"sqlite">,
-    ...insertStmts,
-  ];
-  await batchAll(db, allStmts);
+  await batchAll(db, [
+    asDeleteBatch(
+      db.delete(cast_members).where(eq(cast_members.title_id, titleId)),
+    ),
+    ...buildCastInsertStmts(db, castRows(titleId, body.cast)),
+  ]);
   return c.json({ ok: true });
 });

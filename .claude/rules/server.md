@@ -9,7 +9,7 @@ paths: ["src/server/**", "migrations/**"]
 - `authMiddleware` on every `POST`/`PUT`/`PATCH`/`DELETE`; never on `GET`.
 - Path params: `idParam.parse(c.req.param("id"))` from `@shared/schemas/common` — never bare `Number()`. Invalid input throws `ZodError` → 400.
 - Bodies of `POST`/`PATCH`/`PUT` are parsed with zod schemas derived from `createInsertSchema` (drizzle-zod), never `c.req.json<T>()` alone. Client-shared schemas live in `src/shared/schemas/`; server-only ones stay in the route file.
-- Every string gets `.max()` and every array a count cap, even behind auth (defense in depth against a leaked token). Use `MAX_NAME_LENGTH`, `MAX_CAST_PER_TITLE`, `MAX_IMPORT_ROWS` from `@shared/schemas/common`.
+- Every string gets `.max()` and every array a count cap, even behind auth (defense in depth against a leaked token). Use `MAX_NAME_LENGTH`, `MAX_CAST_PER_TITLE`, `MAX_IMPORT_ROWS` from `@shared/schemas/common`; years go through `yearInput` (`MIN_YEAR`–`MAX_YEAR`).
 - Let errors bubble to `app.onError`: `ZodError` → 400, UNIQUE violation → 409, anything else → generic 500. No per-route try/catch.
 - Before `PATCH`/`DELETE`, or inserting a child row, select the target/parent and return `404 { error: "Not found" }` if absent.
 - `PATCH` = partial update; `PUT` = full replacement of a set (reorder, `PUT /api/titles/:id/cast`). Never `PUT` for partial updates.
@@ -32,9 +32,9 @@ else { /* SET year = COALESCE(?, year) */ }
 **sort_order** is assigned in SQL to avoid a MAX+1 race:
 `sort_order: sql\`COALESCE((SELECT MAX(sort_order)+1 FROM foos), 0)\``
 
-**Batches** (`src/server/lib/batch.ts`): `batchAll(db, stmts)` splits into `db.batch()` calls of 100 statements. Wrap delete statements with `asDeleteBatch()` (Drizzle's delete type doesn't satisfy `BatchItem`). For destructive replace, put the delete first in the same `batchAll` so a failure never leaves the table empty (see `routes/import.ts`).
+**Batches** (`src/server/lib/batch.ts`): `batchAll(db, stmts)` runs every statement in one `db.batch()` call, which D1 executes as one transaction (D1 documents no per-batch statement limit; a batch counts as one query toward the per-invocation limit, 50 on Free). Never split a batch: each call is its own transaction. Wrap delete statements with `asDeleteBatch()` (Drizzle's delete type doesn't satisfy `BatchItem`). For destructive replace, put the delete and every insert in the same `batchAll` so a failure never leaves a table empty; a child row whose parent is inserted in the same batch finds it with a subquery on a unique column (see `routes/import.ts`, `POST /api/titles`).
 
-**D1 parameter limit**: each statement allows at most 100 bound parameters, so a multi-row `INSERT ... VALUES` holds at most `floor(100 / boundColumns)` rows (titles: 2 columns → 50). Split into one insert statement per chunk and run them via `batchAll`. This limit is separate from `batchAll`'s 100-statements-per-batch.
+**D1 parameter limit**: each statement allows at most 100 bound parameters, so a multi-row `INSERT ... VALUES` holds at most `floor(100 / boundColumns)` rows (titles: 2 columns → 50; cast: 4 including the title subquery's name → 25, `lib/cast.ts`; history: 4 → 25). Split rows with `chunk()` from `lib/batch.ts` into one statement per chunk and run them all in one `batchAll`; never one statement per row. Bulk updates use one `UPDATE ... SET col = CASE id WHEN ? THEN ? ... END WHERE id IN (...)` per chunk (3 parameters per id → 33, see `PUT /api/history/reorder`).
 
 ## `src/server/index.ts` pitfalls
 

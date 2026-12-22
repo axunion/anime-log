@@ -1,6 +1,6 @@
 # Architecture Reference
 
-Detailed reference for this repo's structure. `CLAUDE.md` has the operational rules; this file has the "how it's wired" facts.
+Detailed reference for this repo's structure. `CLAUDE.md` and `.claude/rules/` have the operational rules; this file has the "how it's wired" facts.
 
 This is a **Cloudflare Workers + D1 + Hono** backend serving a **Vue 3** MPA (two pages: viewer and admin).
 
@@ -19,7 +19,7 @@ In production, the Worker serves everything: API routes via Hono, static assets 
 Types, schemas, and constants shared between server and client, imported via the `@shared` alias.
 
 - `types.ts` — Canonical API response types (`Title`, `CastMember`, `TitleDetail`, `HistoryEntry`, `VoiceResult`, `CastInput`). Import these on both sides instead of duplicating type definitions.
-- `constants.ts` — `Tab`, `AdminTab` union types derived from `as const` arrays. No Cloudflare-specific types here.
+- `constants.ts` — `Tab`, `AdminTab` union types derived from `as const` arrays, and `MIN_YEAR`/`MAX_YEAR` (kept out of `schemas/` so the client can import them without zod). No Cloudflare-specific types here.
 - `schemas/common.ts` — `idParam = z.coerce.number().int().positive()` for path parameter validation, plus input size caps (`MAX_NAME_LENGTH = 200`, `MAX_CAST_PER_TITLE = 500`, `MAX_IMPORT_ROWS = 10000`) applied to all string/array inputs in server schemas.
 
 Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` — they are not available in the client build.
@@ -34,8 +34,8 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 - `routes/export.ts` — `GET /api/export/data` and `/api/export/history` — download all titles/cast/history as JSON.
 - `routes/import.ts` — `POST /api/import/data` and `/api/import/history` — full destructive replace (requires `?confirm=replace-all` and Bearer token).
 - `types.ts` — server-internal row types. Binding types come from the generated `Env` (see Worker config below); `Env` merges every mode, so `ASSETS` and the rate limiters are optional because some modes leave them unbound.
-- `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll` helpers for D1 batch operations.
-- `lib/cast.ts` — cast input schema and insert-statement builder shared by the cast-writing routes.
+- `lib/batch.ts` — `asBatch`, `asDeleteBatch`, and `batchAll`, which runs statements in one D1 batch (one transaction).
+- `lib/cast.ts` — cast input schema and the multi-row insert builder (25 rows per statement) shared by the cast-writing routes.
 
 The `/:secret` admin route compares the path segment against `API_TOKEN` with `timingSafeEqual`. On match it serves `admin.html` with the token injected via `<meta name="x-api-token">`. Requests to `/admin.html`, `/admin`, and `/admin/` return 404 directly. Unmatched non-API paths proxy to `ASSETS`.
 
@@ -50,15 +50,16 @@ Two independent Vue 3 apps (MPA). Each mounts via `createApp(App).mount("#app")`
   - `useAuth.ts` — token state, `setToken`, `getToken`. Token is injected via `<meta name="x-api-token">` on secret URL access and persisted to `localStorage`.
   - `useFilter.ts` — reactive text filter with multi-word regex.
   - `useTitles.ts` — title list state with `error`/`loading`.
-  - `useCastView.ts` — viewer: selected title detail + voice actor search, race guard.
+  - `useCastView.ts` — selected title detail (with `castError`/`castLoading`) + voice actor search, race guard; shared by the viewer and the admin cast editor.
   - `useCastEdit.ts` — admin: cast write operations (add, update, delete, replace).
-  - `useCast.ts` — compat shim re-exporting both `useCastView` and `useCastEdit`.
   - `useHistory.ts` — history list CRUD + reorder with `error`/`loading`.
   - `useConfirm.ts` — confirmation dialog state; pair with `<ConfirmDialog />` in each app's root `App.vue`.
   - `useDataPortability.ts` — import/export logic for admin toolbar.
 
 - `lib/api.ts` — Fetch wrapper. `get()` is unauthenticated; `post()`, `patch()`, `put()`, `del()` attach Bearer token.
 - `lib/raceToken.ts` — `createRaceToken()` for cancellable async loads.
+- `lib/year.ts` — `parseYear`: a typed year within `MIN_YEAR`–`MAX_YEAR`, or null.
+- `lib/castInput.ts` — `validateCast` / `parseCastTsv`: trims cast rows or tab-separated lines and reports the ones missing a name, shared by the title-add modal and the cast editor.
 - `styles/base.css` — Global CSS custom properties and resets.
 
 ## Database schema
@@ -111,10 +112,7 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 
 ## Deployment
 
-Workflow files are active in `.github/workflows/` (source of truth):
-
-- **CI** (`ci.yml`) — runs on every push to `main` and on PRs: `pnpm check` + `pnpm test`, and a separate `e2e` job running `pnpm test:e2e` (Playwright, Chromium).
-- **Deploy** (`deploy.yml`) — triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
+CI (`.github/workflows/ci.yml`) runs the checks on PRs and pushes to `main`, skipping docs-only changes. Deploy (`.github/workflows/deploy.yml`) is triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup
 

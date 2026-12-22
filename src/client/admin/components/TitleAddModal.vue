@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Plus } from "@lucide/vue";
-import type { CastInput } from "@shared/types";
+import { MAX_YEAR, MIN_YEAR } from "@shared/constants";
 import { computed, ref } from "vue";
 import Modal from "../../components/AppModal.vue";
 import { useTitles } from "../../composables/useTitles";
+import { parseCastTsv } from "../../lib/castInput";
+import { parseYear } from "../../lib/year";
 
 defineProps<{ open: boolean }>();
 
@@ -20,29 +22,21 @@ const castText = ref("");
 const saving = ref(false);
 const submitError = ref("");
 
-// Both fields are required by the server, so lines missing either are
-// reported instead of being sent (which would reject the whole title).
-const parsedCast = computed(() => {
-  const cast: CastInput[] = [];
-  const invalidLines: number[] = [];
-  castText.value.split("\n").forEach((line, i) => {
-    if (!line.trim()) return;
-    const [actor = "", character = ""] = line.split("\t");
-    if (actor.trim() && character.trim()) {
-      cast.push({ actor_name: actor.trim(), character_name: character.trim() });
-    } else {
-      invalidLines.push(i + 1);
-    }
-  });
-  return { cast, invalidLines };
-});
+const parsedCast = computed(() => parseCastTsv(castText.value));
+const parsedYear = computed(() => parseYear(year.value));
+// Wait for all four digits (or a non-digit) so typing a valid year doesn't flash the message.
+const showYearError = computed(
+  () =>
+    parsedYear.value === null &&
+    (/\D/.test(year.value.trim()) || year.value.trim().length >= 4),
+);
 
 const canSubmit = computed(
   () =>
     !saving.value &&
     !!title.value.trim() &&
-    !!Number(year.value) &&
-    parsedCast.value.invalidLines.length === 0,
+    parsedYear.value !== null &&
+    parsedCast.value.invalid.length === 0,
 );
 
 function reset() {
@@ -58,13 +52,14 @@ function onCancel() {
 }
 
 async function onSubmit() {
-  if (!canSubmit.value) return;
+  const yr = parsedYear.value;
+  if (!canSubmit.value || yr === null) return;
   const name = title.value.trim();
   submitError.value = "";
   saving.value = true;
   let id: number;
   try {
-    id = await addTitle(name, Number(year.value), parsedCast.value.cast);
+    id = await addTitle(name, yr, parsedCast.value.cast);
   } catch (err) {
     // The App.vue banner sits behind the overlay, so show the error here too.
     submitError.value = err instanceof Error ? err.message : String(err);
@@ -91,8 +86,11 @@ async function onSubmit() {
 				placeholder="声優名&#9;役名（1行1件、タブ区切り）"
 				spellcheck="false"
 			/>
-			<p v-if="parsedCast.invalidLines.length" class="form-message">
-				{{ parsedCast.invalidLines.join(", ") }}行目: 声優名と役名をタブ区切りで入力してください
+			<p v-if="showYearError" class="form-message">
+				年は{{ MIN_YEAR }}〜{{ MAX_YEAR }}で入力してください
+			</p>
+			<p v-if="parsedCast.invalid.length" class="form-message">
+				{{ parsedCast.invalid.join(", ") }}行目: 声優名と役名をタブ区切りで入力してください
 			</p>
 			<p v-if="submitError" class="form-message" role="alert">{{ submitError }}</p>
 		</form>
@@ -108,10 +106,4 @@ async function onSubmit() {
 
 <style scoped>
 @import "../styles/admin-shared.css";
-
-.form-message {
-	color: var(--danger-color);
-	font-size: 12px;
-	margin: 0.5em 0 0;
-}
 </style>

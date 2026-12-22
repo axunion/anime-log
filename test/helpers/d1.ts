@@ -146,3 +146,38 @@ export async function seedHistory(
     })),
   );
 }
+
+// Wraps a D1 binding to record the statement count of each batch() call, so a
+// test can check that a write runs as one transaction of bounded size.
+export function recordBatches(db: D1Database) {
+  const sizes: number[] = [];
+  const DB = new Proxy(db, {
+    get(target, prop) {
+      if (prop === "batch") {
+        return (stmts: D1PreparedStatement[]) => {
+          sizes.push(stmts.length);
+          return target.batch(stmts);
+        };
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return { DB, sizes };
+}
+
+// Inserts `count` history rows for one title in a single statement.
+export async function seedManyHistory(
+  db: D1Database,
+  titleId: number,
+  count: number,
+) {
+  if (count === 0) return;
+  await db
+    .prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+       INSERT INTO history (title_id, year, sort_order) SELECT ?, 2020, i FROM n`,
+    )
+    .bind(count - 1, titleId)
+    .run();
+}

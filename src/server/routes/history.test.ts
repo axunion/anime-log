@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { callApp } from "../../../test/helpers/app.ts";
 import {
   applySchema,
+  recordBatches,
   seedHistory,
+  seedManyHistory,
   seedTitle,
 } from "../../../test/helpers/d1.ts";
 
@@ -75,6 +77,36 @@ describe("PUT /api/history/reorder", () => {
     ).all<{ id: number }>();
     expect(updated.results.map((r) => r.id)).toEqual([c, a, b]);
   });
+
+  it("reorders 1,000 entries in one batch of multi-row updates", async () => {
+    const id = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    await seedManyHistory(env.DB, id, 1000);
+    const { DB, sizes } = recordBatches(env.DB);
+    const rows = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY id",
+    ).all<{
+      id: number;
+    }>();
+    const reversed = rows.results.map((r) => r.id).reverse();
+
+    const res = await callApp(
+      { ...env, DB },
+      {
+        method: "PUT",
+        path: "/history/reorder",
+        auth: true,
+        body: { ids: reversed },
+      },
+    );
+    expect(res.status).toBe(200);
+    // 33 ids per UPDATE statement.
+    expect(sizes).toEqual([Math.ceil(1000 / 33)]);
+
+    const updated = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY sort_order",
+    ).all<{ id: number }>();
+    expect(updated.results.map((r) => r.id)).toEqual(reversed);
+  });
 });
 
 describe("PATCH /api/history/:id", () => {
@@ -142,6 +174,36 @@ describe("POST /api/history validation", () => {
   });
 });
 
+describe("history year range", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 400 when POST year is outside 1900-2100", async () => {
+    const id = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    const res = await callApp(env, {
+      method: "POST",
+      path: "/history",
+      auth: true,
+      body: { title_id: id, year: 1899 },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when PATCH year is outside 1900-2100", async () => {
+    const titleId = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    await seedHistory(env.DB, [{ title_id: titleId, year: 2020 }]);
+    const row = await env.DB.prepare("SELECT id FROM history LIMIT 1").first<{
+      id: number;
+    }>();
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: `/history/${row?.id}`,
+      auth: true,
+      body: { year: 2101 },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("PUT /api/history/reorder validation", () => {
   beforeEach(() => applySchema(env.DB));
 
@@ -188,6 +250,27 @@ describe("PUT /api/history/reorder validation", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("returns 400 when ids repeat one entry in place of another", async () => {
+    const titleId = await seedTitle(env.DB, { title: "OP", year: 1999 });
+    await seedHistory(env.DB, [
+      { title_id: titleId, year: 2020 },
+      { title_id: titleId, year: 2021 },
+      { title_id: titleId, year: 2022 },
+    ]);
+    const rows = await env.DB.prepare(
+      "SELECT id FROM history ORDER BY sort_order",
+    ).all<{ id: number }>();
+    const [a, , c] = rows.results.map((r) => r.id);
+
+    const res = await callApp(env, {
+      method: "PUT",
+      path: "/history/reorder",
+      auth: true,
+      body: { ids: [a, a, c] },
+    });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("POST /api/history with non-existent title_id", () => {
@@ -225,5 +308,30 @@ describe("DELETE /api/history/:id", () => {
       "SELECT COUNT(*) AS n FROM history",
     ).first<{ n: number }>();
     expect(count?.n).toBe(0);
+  });
+});
+
+describe("PATCH/DELETE /api/history/:id on a missing id", () => {
+  beforeEach(() => applySchema(env.DB));
+
+  it("returns 404 for PATCH", async () => {
+    const res = await callApp(env, {
+      method: "PATCH",
+      path: "/history/999",
+      auth: true,
+      body: { year: 2000 },
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("returns 404 for DELETE", async () => {
+    const res = await callApp(env, {
+      method: "DELETE",
+      path: "/history/999",
+      auth: true,
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
   });
 });

@@ -4,6 +4,7 @@ import { X } from "@lucide/vue";
 defineProps<{
   actorName: string;
   characterName: string;
+  disabled: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -20,6 +21,7 @@ const emit = defineEmits<{
 			type="text"
 			placeholder="声優名"
 			:value="actorName"
+			:disabled="disabled"
 			@input="emit('update:actorName', ($event.target as HTMLInputElement).value)"
 		/>
 		<input
@@ -27,9 +29,10 @@ const emit = defineEmits<{
 			type="text"
 			placeholder="役名"
 			:value="characterName"
+			:disabled="disabled"
 			@input="emit('update:characterName', ($event.target as HTMLInputElement).value)"
 		/>
-		<button class="btn-remove-row" type="button" @click="$emit('remove')">
+		<button class="btn-remove-row" type="button" :disabled="disabled" @click="$emit('remove')">
 			<X :size="14" :stroke-width="2" />
 		</button>
 	</div>
@@ -77,7 +80,12 @@ const emit = defineEmits<{
 	transition: color var(--dur-fast) var(--ease-out);
 }
 
-.btn-remove-row:hover {
+.btn-remove-row:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.btn-remove-row:hover:not(:disabled) {
 	color: var(--contrast-color);
 }
 </style>
