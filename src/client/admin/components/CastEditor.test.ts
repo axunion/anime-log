@@ -271,7 +271,7 @@ describe("CastEditor", () => {
     expect(button(wrapper, "保存").attributes("disabled")).toBeDefined();
   });
 
-  it("does not show a save error after another title was selected", async () => {
+  it("names the title when its save fails after another title was selected", async () => {
     let failSave!: (err: Error) => void;
     replaceCastMock.mockImplementation(
       () =>
@@ -288,7 +288,13 @@ describe("CastEditor", () => {
     failSave(new Error("Bad Request"));
     await flushPromises();
 
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "「Alpha」の保存に失敗しました: Bad Request",
+    );
+    const actors = wrapper
+      .findAll<HTMLInputElement>('input[placeholder="声優名"]')
+      .map((i) => i.element.value);
+    expect(actors).toEqual(["Actor C"]);
   });
 
   it("names rows missing a field and does not save them", async () => {

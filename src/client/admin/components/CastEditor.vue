@@ -147,6 +147,7 @@ async function onSave() {
   const titleId = props.selectedTitleId;
   if (titleId === null || !canSave.value) return;
   const payload = validated.value.cast;
+  const titleName = props.selectedTitleName;
   const savedSelection = selection;
   savingIds.value.add(titleId);
   saveError.value = "";
@@ -163,8 +164,12 @@ async function onSave() {
     rows.value = castToRows(payload);
     savedRows.value = castToRows(payload);
   } catch (err) {
-    if (props.selectedTitleId !== titleId) return;
-    saveError.value = `保存に失敗しました: ${err instanceof Error ? err.message : String(err)}`;
+    const message = err instanceof Error ? err.message : String(err);
+    // Shown even after switching away, or the failure would pass unnoticed.
+    saveError.value =
+      props.selectedTitleId === titleId
+        ? `保存に失敗しました: ${message}`
+        : `「${titleName}」の保存に失敗しました: ${message}`;
   } finally {
     savingIds.value.delete(titleId);
   }
