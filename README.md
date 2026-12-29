@@ -76,7 +76,7 @@ pnpm build       # Build locally — deploy goes through GitHub Actions
 pnpm db:reset    # Wipe local D1 and re-apply all migrations
 ```
 
-Run `pnpm check` and `pnpm test` before committing, plus `pnpm test:e2e` when the change touches a flow it covers — CI runs all three on PRs and pushes to `main`.
+Run `pnpm check` and `pnpm test` before committing, plus `pnpm test:e2e` when the change touches a flow it covers — CI runs all three, plus a production build, on PRs and pushes to `main`.
 
 ---
 

@@ -27,7 +27,7 @@ Never import Cloudflare Workers types (`D1Database`, etc.) into `src/shared/` �
 ## Server (`src/server/`)
 
 - `index.ts` — Hono app entry. Mounts five route modules. Global `onError` handles ZodError → 400 and UNIQUE constraint → 409. Admin page routing, ASSETS proxy, and per-IP rate limiting middleware are handled here (not in route modules). Rate limit bindings come from `cloudflare.config.ts` (global: 300 req/min, writes: 60 req/min per IP per Cloudflare location); they are absent in the `test` and `e2e` modes and requests pass through unlimited.
-- `middleware/auth.ts` — Bearer token middleware for write endpoints. Token configured via Cloudflare Dashboard in production, `.dev.vars` in local development.
+- `middleware/auth.ts` — Bearer token middleware for write endpoints. Token comes from the `API_TOKEN` GitHub Secret in production (uploaded with each deploy), `.dev.vars` in local development.
 - `routes/titles.ts` — CRUD for titles + per-title cast routes (`GET/POST/PUT /:id/cast`).
 - `routes/cast.ts` — Cross-title voice actor search (`GET /api/cast?actor=...`) and individual cast PATCH/DELETE.
 - `routes/history.ts` — Watch history CRUD with `PUT /api/history/reorder` (accepts `{ ids: number[] }` for bulk sort_order update via D1 batch).
@@ -112,16 +112,17 @@ Both import endpoints require `?confirm=replace-all` and a Bearer token, and per
 
 ## Deployment
 
-CI (`.github/workflows/ci.yml`) runs the checks on PRs and pushes to `main`, skipping docs-only changes. Deploy (`.github/workflows/deploy.yml`) is triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf deploy --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
+CI (`.github/workflows/ci.yml`) runs the checks on PRs and pushes to `main`, skipping docs-only changes. Deploy (`.github/workflows/deploy.yml`) is triggered manually via `workflow_dispatch`. The `dry_run` input (default: `true`) runs check + test + E2E + `cf build` + `cf deploy --prebuilt --dry-run` (build and validate, no upload) without touching production. Set `dry_run=false` for a real deploy.
 
 ### First-time setup
 
 1. `pnpm exec cf d1 create --name anime-db` → note the database ID
-2. Set `API_TOKEN` via Cloudflare Dashboard (Workers & Pages → `anime-log` → Settings → Variables and Secrets). Use a random 16–24 char string (e.g. `openssl rand -hex 12`). This value is also the admin URL path segment.
-3. Register three GitHub Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`
-4. Trigger Deploy with `dry_run=true` to verify, then `dry_run=false` for the first real deploy.
+2. Generate `API_TOKEN` with `openssl rand -hex 16`. This value is also the admin URL path segment; Cloudflare's log redaction recognizes hex IDs only from 32 digits up.
+3. Register four GitHub Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `API_TOKEN`
+4. Make sure the account has a `workers.dev` subdomain (Cloudflare Dashboard → Workers & Pages); `cf` cannot register one non-interactively.
+5. Trigger Deploy with `dry_run=true` to verify the build (it does not check the secrets or the account), then `dry_run=false` for the first real deploy.
 
-The real deploy applies remote D1 migrations with `cf d1 migrations apply "$CLOUDFLARE_D1_DATABASE_ID"`, then runs `cf deploy`; `cloudflare.config.ts` reads the database ID from the same secret, so it never lives in the repository.
+The real deploy builds once and validates that build, applies remote D1 migrations with `cf d1 migrations apply "$CLOUDFLARE_D1_DATABASE_ID"`, then uploads the same build with `cf deploy --prebuilt`. It passes `API_TOKEN` through `--secrets-file` because `cf` refuses to create a Worker whose declared secrets are missing. `cloudflare.config.ts` reads the database ID from `CLOUDFLARE_D1_DATABASE_ID`, so it never lives in the repository.
 
 ### Admin page access
 
@@ -136,4 +137,4 @@ Subsequent visits auto-authenticate (token stored in `localStorage`). For local 
 http://localhost:5173/<API_TOKEN from .dev.vars>
 ```
 
-To rotate the token: update `API_TOKEN` in Cloudflare Dashboard → re-bookmark the new URL.
+To rotate the token: update the `API_TOKEN` GitHub Secret → run Deploy with `dry_run=false` → re-bookmark the new URL. A value changed in the Cloudflare Dashboard is overwritten by the next deploy.
