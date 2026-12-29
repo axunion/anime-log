@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-08",
       entrypoint: "src/server/index.ts",
       assets: { runWorkerFirst: true },
+      // Invocation logs record request URLs, and the admin URL contains API_TOKEN.
+      observability: { logs: { enabled: true, invocationLogs: false } },
       env: {
         DB: bindings.d1({
           name: "anime-db",

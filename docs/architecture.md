@@ -91,7 +91,7 @@ pnpm exec cf d1 raw 4a6e1c0d-1f2b-4c3d-8e4f-5a6b7c8d9e0f --local --sql "SELECT C
 
 ## Worker config (`cloudflare.config.ts`)
 
-One function returns the Worker config for each mode: `production` (`vite build`, `cf deploy`), `development` (`vite`), `test` (vitest), and `e2e`. Local D1 commands take a database ID, so the non-production modes share a fixed placeholder ID that `pnpm db:migrate` and `pnpm e2e:server` pass to `cf d1 migrations apply --local`. Production reads the real ID from `CLOUDFLARE_D1_DATABASE_ID`. `API_TOKEN` is a declared secret: `.dev.vars` in development, the deployed secret in production, a fixed value in `test` and `e2e`.
+One function returns the Worker config for each mode: `production` (`vite build`, `cf deploy`), `development` (`vite`), `test` (vitest), and `e2e`. Local D1 commands take a database ID, so the non-production modes share a fixed placeholder ID that `pnpm db:migrate` and `pnpm e2e:server` pass to `cf d1 migrations apply --local`. Production reads the real ID from `CLOUDFLARE_D1_DATABASE_ID`. `API_TOKEN` is a declared secret: `.dev.vars` in development, the deployed secret in production, a fixed value in `test` and `e2e`. Workers Logs keeps errors and `console` output but not invocation logs, which record request URLs and so would store the secret admin URL.
 
 ## Data management
 
